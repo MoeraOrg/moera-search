@@ -50,8 +50,10 @@ public class FavorIngest {
         );
     }
 
-    public void deletePublication(String nodeName, String postingId, String publisherName) {
-        database.writeNoResult(() -> favorRepository.deletePublicationFavors(nodeName, postingId, publisherName));
+    public void deletePublication(String nodeName, String postingId, String publisherName, String storyId) {
+        database.writeNoResult(() ->
+            favorRepository.deletePublicationFavors(nodeName, postingId, publisherName, storyId)
+        );
     }
 
     public void deleteAllPublications(String nodeName, String postingId) {

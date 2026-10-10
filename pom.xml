@@ -36,7 +36,7 @@
         <lingua.version>1.2.2</lingua.version>
         <metadata-extractor.version>2.19.0</metadata-extractor.version>
         <moeralib.compatible.version>0.19.0</moeralib.compatible.version>
-        <moeralib.version>0.19.2</moeralib.version>
+        <moeralib.version>0.19.3-SNAPSHOT</moeralib.version>
         <neo4j-java-driver.version>6.0.3</neo4j-java-driver.version>
         <opensearch-java.version>3.7.0</opensearch-java.version>
         <springdoc-openapi-ui.version>1.8.0</springdoc-openapi-ui.version>

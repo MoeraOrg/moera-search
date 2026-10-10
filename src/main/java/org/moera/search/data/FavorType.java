@@ -2,7 +2,7 @@ package org.moera.search.data;
 
 public enum FavorType {
 
-    PUBLICATION(10f, 14 * 24),
+    PUBLICATION(20f, 14 * 24),
     LIKE_POST(1f, 3 * 24),
     COMMENT(10f, 7 * 24),
     LIKE_COMMENT(.25f, 3 * 24),

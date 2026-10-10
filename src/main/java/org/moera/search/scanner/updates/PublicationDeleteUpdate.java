@@ -4,8 +4,10 @@ import java.util.List;
 import jakarta.inject.Inject;
 
 import org.moera.search.data.Database;
+import org.moera.search.data.NodeRepository;
 import org.moera.search.data.PendingUpdate;
 import org.moera.search.data.PostingRepository;
+import org.moera.search.data.PublicationRepository;
 import org.moera.search.job.Job;
 import org.moera.search.scanner.JobKeys;
 
@@ -17,11 +19,17 @@ public class PublicationDeleteUpdate extends PendingUpdate<PublicationDeleteJob.
     @Inject
     private PostingRepository postingRepository;
 
+    @Inject
+    private NodeRepository nodeRepository;
+
+    @Inject
+    private PublicationRepository publicationRepository;
+
     public PublicationDeleteUpdate() {
     }
 
-    public PublicationDeleteUpdate(String nodeName, String postingId, String publisherName) {
-        super(new PublicationDeleteJob.Parameters(nodeName, postingId, publisherName));
+    public PublicationDeleteUpdate(String nodeName, String postingId, String publisherName, String storyId) {
+        super(new PublicationDeleteJob.Parameters(nodeName, postingId, publisherName, storyId));
     }
 
     @Override
@@ -36,8 +44,16 @@ public class PublicationDeleteUpdate extends PendingUpdate<PublicationDeleteJob.
 
     @Override
     public boolean isPrepared() {
+        var parameters = getJobParameters();
+        if (parameters.getStoryId() != null) {
+            return database.read(() -> publicationRepository.exists(
+                parameters.getNodeName(), parameters.getPostingId(),
+                parameters.getPublisherName(), parameters.getStoryId()
+            ));
+        }
         return database.read(() ->
-            postingRepository.exists(getJobParameters().getNodeName(), getJobParameters().getPostingId())
+            postingRepository.exists(parameters.getNodeName(), parameters.getPostingId())
+            || !nodeRepository.isScannedTimeline(parameters.getNodeName())
         );
     }
 

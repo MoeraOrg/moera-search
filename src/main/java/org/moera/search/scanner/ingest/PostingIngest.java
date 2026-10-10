@@ -224,10 +224,13 @@ public class PostingIngest {
         favorIngest.publication(nodeName, postingId, publisherName, storyId, publishedAt);
     }
 
-    public void deletePublications(String nodeName, String postingId, String publisherName) {
-        favorIngest.deletePublication(nodeName, postingId, publisherName);
+    public void deletePublications(String nodeName, String postingId, String publisherName, String storyId) {
+        if (!database.read(() -> postingRepository.exists(nodeName, postingId))) {
+            return;
+        }
+        favorIngest.deletePublication(nodeName, postingId, publisherName, storyId);
         database.writeNoResult(() ->
-            publicationRepository.deletePublications(nodeName, postingId, publisherName)
+            publicationRepository.deletePublications(nodeName, postingId, publisherName, storyId)
         );
         updatePublicationsInIndex(nodeName, postingId);
     }

@@ -1,5 +1,6 @@
 package org.moera.search.data;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -12,6 +13,24 @@ public class PublicationRepository {
 
     @Inject
     private Database database;
+
+    public boolean exists(String nodeName, String postingId, String publisherName, String storyId) {
+        return database.tx().run(
+            """
+            RETURN EXISTS {
+                MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
+                      <-[:CONTAINS]-(pb:Publication {storyId: $storyId})
+                      -[:PUBLISHED_IN]->(:MoeraNode {name: $publisherName})
+            } AS exists
+            """,
+            Map.of(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "publisherName", publisherName,
+                "storyId", storyId
+            )
+        ).single().get("exists").asBoolean();
+    }
 
     public void addPublication(
         String nodeName, String postingId, String publisherName, String feedName, String storyId, long publishedAt
@@ -35,18 +54,20 @@ public class PublicationRepository {
         );
     }
 
-    public void deletePublications(String nodeName, String postingId, String publisherName) {
+    public void deletePublications(String nodeName, String postingId, String publisherName, String storyId) {
+        var args = new HashMap<String, Object>();
+        args.put("nodeName", nodeName);
+        args.put("postingId", postingId);
+        args.put("publisherName", publisherName);
+        args.put("storyId", storyId);
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
                   <-[:CONTAINS]-(pb:Publication)-[:PUBLISHED_IN]->(:MoeraNode {name: $publisherName})
+            WHERE $storyId IS NULL OR pb.storyId = $storyId
             DETACH DELETE pb
             """,
-            Map.of(
-                "nodeName", nodeName,
-                "postingId", postingId,
-                "publisherName", publisherName
-            )
+            args
         );
     }
 

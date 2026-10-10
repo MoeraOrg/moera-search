@@ -22,6 +22,14 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class EntryRepository {
 
+    private static final String EARLIEST_PUBLICATION_QUERY = """
+        CALL (e, n) {
+            OPTIONAL MATCH (e)<-[:CONTAINS]-(publication:Publication {feedName: 'timeline'})
+                -[:PUBLISHED_IN]->(n)
+            RETURN min(publication.publishedAt) AS earliestPublishedAt
+        }
+        """;
+
     @Inject
     private Database database;
 
@@ -169,6 +177,7 @@ public class EntryRepository {
         }
         query.append("LIMIT $limit\n");
         args.put("limit", limit);
+        query.append(EARLIEST_PUBLICATION_QUERY);
         query.append(
             """
             RETURN
@@ -209,7 +218,8 @@ public class EntryRepository {
                 mp AS mediaPreview,
                 md.mediaNodeName AS mediaPreviewNodeName,
                 md.mediaId AS mediaPreviewId,
-                pa.mimeType AS mediaPreviewMimeType
+                pa.mimeType AS mediaPreviewMimeType,
+                earliestPublishedAt
             """
         );
 
@@ -262,6 +272,7 @@ public class EntryRepository {
             )
             """
         );
+        query.append(EARLIEST_PUBLICATION_QUERY);
         query.append(
             """
             RETURN
@@ -302,7 +313,8 @@ public class EntryRepository {
                 mp AS mediaPreview,
                 md.mediaNodeName AS mediaPreviewNodeName,
                 md.mediaId AS mediaPreviewId,
-                pa.mimeType AS mediaPreviewMimeType
+                pa.mimeType AS mediaPreviewMimeType,
+                earliestPublishedAt
             """
         );
 
@@ -360,6 +372,9 @@ public class EntryRepository {
             info.setRepliedTo(objectMapper.readValue(repliedTo, SearchRepliedTo.class));
         }
         info.setCreatedAt(entry.get("createdAt").asLong(0));
+        if (info.getCommentId() == null && !r.get("earliestPublishedAt").isNull()) {
+            info.setEarliestPublishedAt(r.get("earliestPublishedAt").asLong());
+        }
         var viewPrincipal = entry.get("viewPrincipal").asString(null);
         if (!Principal.PUBLIC.getValue().equals(viewPrincipal)) {
             var operations = new SearchEntryOperations();

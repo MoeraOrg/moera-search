@@ -1,6 +1,7 @@
 package org.moera.search.data;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import jakarta.inject.Inject;
 
@@ -52,19 +53,21 @@ public class FavorRepository {
         );
     }
 
-    public void deletePublicationFavors(String nodeName, String postingId, String publisherName) {
+    public void deletePublicationFavors(String nodeName, String postingId, String publisherName, String storyId) {
+        var args = new HashMap<String, Object>();
+        args.put("nodeName", nodeName);
+        args.put("postingId", postingId);
+        args.put("publisherName", publisherName);
+        args.put("storyId", storyId);
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
                   <-[:CONTAINS]-(pb:Publication)-[:PUBLISHED_IN]->(:MoeraNode {name: $publisherName}),
                   (pb)<-[:CAUSED_BY]-(f:Favor)
+            WHERE $storyId IS NULL OR pb.storyId = $storyId
             DETACH DELETE f
             """,
-            Map.of(
-                "nodeName", nodeName,
-                "postingId", postingId,
-                "publisherName", publisherName
-            )
+            args
         );
     }
 

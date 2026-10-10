@@ -13,14 +13,16 @@ public class PublicationDeleteJob extends StatelessJob<PublicationDeleteJob.Para
         private String nodeName;
         private String postingId;
         private String publisherName;
+        private String storyId;
 
         public Parameters() {
         }
 
-        public Parameters(String nodeName, String postingId, String publisherName) {
+        public Parameters(String nodeName, String postingId, String publisherName, String storyId) {
             this.nodeName = nodeName;
             this.postingId = postingId;
             this.publisherName = publisherName;
+            this.storyId = storyId;
         }
 
         public String getNodeName() {
@@ -47,6 +49,14 @@ public class PublicationDeleteJob extends StatelessJob<PublicationDeleteJob.Para
             this.publisherName = publisherName;
         }
 
+        public String getStoryId() {
+            return storyId;
+        }
+
+        public void setStoryId(String storyId) {
+            this.storyId = storyId;
+        }
+
     }
 
     @Inject
@@ -66,14 +76,16 @@ public class PublicationDeleteJob extends StatelessJob<PublicationDeleteJob.Para
         postingIngest.deletePublications(
             parameters.nodeName,
             parameters.postingId,
-            parameters.publisherName
+            parameters.publisherName,
+            parameters.storyId
         );
     }
 
     @Override
     protected String getJobDescription() {
         return super.getJobDescription() + " for posting " + parameters.postingId + " from node " + parameters.nodeName
-            + " published at node " + parameters.publisherName;
+            + " published at node " + parameters.publisherName
+            + (parameters.storyId != null ? " in story " + parameters.storyId : "");
     }
 
 }

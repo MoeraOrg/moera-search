@@ -161,6 +161,7 @@ public class Index {
         try {
             client.updateByQuery(
                 new UpdateByQueryRequest.Builder()
+                    .index(config.getIndex().getIndexName())
                     .conflicts(Conflicts.Proceed)
                     .refresh(Refresh.True)
                     .query(termQuery("postingId", postingId))

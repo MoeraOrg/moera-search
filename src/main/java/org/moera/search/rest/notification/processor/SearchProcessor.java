@@ -38,6 +38,7 @@ import org.moera.search.scanner.updates.PublicationDeleteUpdate;
 import org.moera.search.scanner.updates.SubscriptionUpdate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.util.ObjectUtils;
 
 @NotificationProcessor
 public class SearchProcessor {
@@ -159,26 +160,25 @@ public class SearchProcessor {
                 boolean inTimeline = Objects.equals(details.getFeedName(), Feed.TIMELINE);
                 boolean inNews = Objects.equals(details.getFeedName(), Feed.NEWS);
                 boolean isOriginal = Objects.equals(details.getNodeName(), notification.getSenderNodeName());
-                if (isOriginal) {
-                    if (inTimeline) {
-                        updateQueue.offer(
-                            new PostingAddUpdate(notification.getSenderNodeName(), details.getPostingId())
-                        );
-                    }
-                } else {
-                    if (inTimeline || inNews) {
+                if (isOriginal && inTimeline) {
+                    updateQueue.offer(
+                        new PostingAddUpdate(notification.getSenderNodeName(), details.getPostingId())
+                    );
+                }
+                if (inTimeline || inNews) {
+                    if (!isOriginal) {
                         nodeIngest.newNode(details.getNodeName());
-                        updateQueue.offer(
-                            new PublicationAddUpdate(
-                                details.getNodeName(),
-                                details.getPostingId(),
-                                notification.getSenderNodeName(),
-                                details.getFeedName(),
-                                details.getStoryId(),
-                                details.getPublishedAt()
-                            )
-                        );
                     }
+                    updateQueue.offer(
+                        new PublicationAddUpdate(
+                            details.getNodeName(),
+                            details.getPostingId(),
+                            notification.getSenderNodeName(),
+                            details.getFeedName(),
+                            details.getStoryId(),
+                            details.getPublishedAt()
+                        )
+                    );
                 }
                 break;
             }
@@ -200,22 +200,26 @@ public class SearchProcessor {
             }
             case POSTING_DELETE: {
                 var details = notification.getPostingUpdate();
+                String storyId = ObjectUtils.isEmpty(details.getStoryId()) ? null : details.getStoryId();
                 log.info(
-                    "Node {} deleted posting {} from node {}",
+                    "Node {} deleted posting {} from node {}, story {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(details.getPostingId()),
-                    LogUtil.format(details.getNodeName())
+                    LogUtil.format(details.getNodeName()),
+                    LogUtil.format(storyId)
                 );
                 boolean isOriginal = Objects.equals(details.getNodeName(), notification.getSenderNodeName());
-                if (isOriginal) {
+                if (isOriginal && storyId == null) {
                     updateQueue.offer(
                         new PostingDeleteUpdate(notification.getSenderNodeName(), details.getPostingId())
                     );
                 } else {
-                    nodeIngest.newNode(details.getNodeName());
+                    if (!isOriginal) {
+                        nodeIngest.newNode(details.getNodeName());
+                    }
                     updateQueue.offer(
                         new PublicationDeleteUpdate(
-                            details.getNodeName(), details.getPostingId(), notification.getSenderNodeName()
+                            details.getNodeName(), details.getPostingId(), notification.getSenderNodeName(), storyId
                         )
                     );
                 }

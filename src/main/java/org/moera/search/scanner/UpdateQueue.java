@@ -108,13 +108,13 @@ public class UpdateQueue {
                 update = queue.get(i);
             }
             var waitJobKeys = update.waitJobKeys();
+            boolean prepared = update.isPrepared();
             boolean ready =
-                (
+                prepared && (
                     waitJobKeys == null
                     || waitJobKeys.stream().noneMatch(busy::contains)
                         && database.read(() -> waitJobKeys.stream().noneMatch(jobs::keyExists))
-                )
-                && update.isPrepared();
+                );
             if (ready) {
                 update.execute();
                 database.writeNoResult(() -> pendingUpdateRepository.deleteById(update.getId()));
@@ -132,7 +132,10 @@ public class UpdateQueue {
             } else {
                 i++;
             }
-            busy.add(update.jobKey());
+            // Missing data may arrive through a later update with the same job key.
+            if (prepared) {
+                busy.add(update.jobKey());
+            }
         }
     }
 
