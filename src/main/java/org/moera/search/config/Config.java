@@ -20,6 +20,7 @@ public class Config {
     private PoolsConfig pools = new PoolsConfig();
     private MediaConfig media = new MediaConfig();
     private String sheriffDefault;
+    private String jevApiKey;
 
     public boolean isDryRun() {
         return dryRun;
@@ -123,6 +124,14 @@ public class Config {
 
     public void setSheriffDefault(String sheriffDefault) {
         this.sheriffDefault = sheriffDefault;
+    }
+
+    public String getJevApiKey() {
+        return jevApiKey;
+    }
+
+    public void setJevApiKey(String jevApiKey) {
+        this.jevApiKey = jevApiKey;
     }
 
 }

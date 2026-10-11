@@ -26,6 +26,7 @@ public class PostingRepository {
         MATCH (p)-[:OWNER]->(o:MoeraNode)
         WHERE
             (n.badRecommendation IS NULL OR NOT n.badRecommendation)
+            AND p.advertising IS NOT NULL AND p.advertising < 0.95
             AND (
                 $sheriffName IS NULL
                 OR
@@ -72,6 +73,8 @@ public class PostingRepository {
             """
             MATCH (n:MoeraNode {name: $nodeName})
             MERGE (n)<-[:SOURCE]-(p:Posting:Entry {id: $postingId})
+                ON CREATE
+                    SET p.classificationVersion = 0
             """,
             Map.of(
                 "nodeName", nodeName,
@@ -152,7 +155,10 @@ public class PostingRepository {
                 p.editedAt = $editedAt,
                 p.viewPrincipal = $viewPrincipal,
                 p.scan = true,
-                p.scannedAt = $now
+                p.scannedAt = $now,
+                p.classificationVersion = coalesce(p.classificationVersion, 0) + 1,
+                p.classifiedAt = null,
+                p.advertising = null
             """,
             args
         );
@@ -171,6 +177,7 @@ public class PostingRepository {
             """,
             args
         );
+        resetClassification(nodeName, postingId);
     }
 
     public void addAvatar(String nodeName, String postingId, String mediaFileId, String shape) {
@@ -740,6 +747,76 @@ public class PostingRepository {
             MATCH (p)-[:SOURCE]->(n:MoeraNode)
             """ + RecommendationOrder.SET,
             Map.of("now", Instant.now().toEpochMilli())
+        );
+    }
+
+    public List<PostingForClassification> findUnclassified(int limit, PostingForClassification before) {
+        var args = new HashMap<String, Object>();
+        args.put("limit", limit);
+        args.put("createdBefore", before != null ? before.createdAt() : null);
+        args.put("beforeNodeName", before != null ? before.nodeName() : "");
+        args.put("beforePostingId", before != null ? before.postingId() : "");
+
+        return database.tx().run(
+            """
+            MATCH (p:Posting)-[:SOURCE]->(n:MoeraNode)
+            WHERE p.classifiedAt IS NULL AND p.documentId IS NOT NULL AND p.revisionId IS NOT NULL
+                AND p.createdAt IS NOT NULL
+                AND (
+                    $createdBefore IS NULL OR p.createdAt < $createdBefore
+                    OR p.createdAt = $createdBefore AND (
+                        n.name < $beforeNodeName OR n.name = $beforeNodeName AND p.id < $beforePostingId
+                    )
+                )
+            ORDER BY p.createdAt DESC, n.name DESC, p.id DESC
+            LIMIT $limit
+            RETURN n.name AS nodeName, p.id AS postingId, p.documentId AS documentId,
+                p.revisionId AS revisionId, p.classificationVersion AS classificationVersion,
+                p.createdAt AS createdAt
+            """,
+            args
+        ).list(r -> new PostingForClassification(
+            r.get("nodeName").asString(),
+            r.get("postingId").asString(),
+            r.get("documentId").asString(),
+            r.get("revisionId").asString(),
+            r.get("classificationVersion").asLong(0),
+            r.get("createdAt").asLong(0)
+        ));
+    }
+
+    public void classify(PostingForClassification posting, double advertising, long classifiedAt) {
+        // Lock the posting before checking the snapshot, so an update cannot race with the classification write.
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
+            SET p._classificationLock = true
+            REMOVE p._classificationLock
+            WITH p
+            WHERE p.classifiedAt IS NULL AND coalesce(p.classificationVersion, 0) = $classificationVersion
+                AND p.documentId = $documentId AND p.revisionId = $revisionId
+            SET p.advertising = $advertising, p.classifiedAt = $classifiedAt
+            """,
+            Map.of(
+                "nodeName", posting.nodeName(),
+                "postingId", posting.postingId(),
+                "documentId", posting.documentId(),
+                "revisionId", posting.revisionId(),
+                "classificationVersion", posting.classificationVersion(),
+                "advertising", advertising,
+                "classifiedAt", classifiedAt
+            )
+        );
+    }
+
+    public void resetClassification(String nodeName, String postingId) {
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
+            SET p.classifiedAt = null, p.advertising = null,
+                p.classificationVersion = coalesce(p.classificationVersion, 0) + 1
+            """,
+            Map.of("nodeName", nodeName, "postingId", postingId)
         );
     }
 

@@ -41,6 +41,7 @@ public class AttachmentIngest {
                     .filter(attachment -> attachment.getMedia() != null || attachment.getRemoteMedia() != null)
                     .forEach(attachment -> attachmentRepository.attach(nodeName, posting.getId(), attachment));
             }
+            postingRepository.resetClassification(nodeName, posting.getId());
         });
     }
 
@@ -91,11 +92,12 @@ public class AttachmentIngest {
             return;
         }
 
-        database.writeNoResult(() ->
+        database.writeNoResult(() -> {
             attachmentRepository.updateMediaText(
                 nodeName, postingId, mediaNodeName, mediaId, title, textContent
-            )
-        );
+            );
+            postingRepository.resetClassification(nodeName, postingId);
+        });
         var documentId = database.read(() -> postingRepository.getDocumentId(nodeName, postingId));
         if (documentId == null) {
             return;
