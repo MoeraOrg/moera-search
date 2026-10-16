@@ -550,8 +550,10 @@ public class PostingRepository {
             OPTIONAL MATCH (c)-[cn:SUBSCRIBED|BLOCKS|DONT_RECOMMEND]->(n)
             OPTIONAL MATCH (c)-[cp:WAS_RECOMMENDED|DONT_RECOMMEND {feedName: $feedName}]->(p)
             OPTIONAL MATCH (c)<-[:PUBLISHED_IN]-(pb:Publication {feedName: "timeline"})-[:CONTAINS]->(p)
-            WITH p, n, cn, cp, pb
-            WHERE cn IS NULL AND cp IS NULL AND pb IS NULL
+            OPTIONAL MATCH (c)<-[:OWNER]-(pr:Reaction)-[:REACTS_TO]->(p)
+            OPTIONAL MATCH (c)<-[:OWNER]-(pc:Comment)-[:UNDER]->(p)
+            WITH p, n, cn, cp, pb, pr, pc
+            WHERE cn IS NULL AND cp IS NULL AND pb IS NULL AND pr IS NULL AND pc IS NULL
             """ + RETURN_RECOMMENDATIONS,
             args
         ).list(this::buildRecommendedPosting);
@@ -574,8 +576,10 @@ public class PostingRepository {
             OPTIONAL MATCH (c)-[cn:SUBSCRIBED|BLOCKS|DONT_RECOMMEND]->(n)
             OPTIONAL MATCH (c)-[cp:WAS_RECOMMENDED|DONT_RECOMMEND {feedName: $feedName}]->(p)
             OPTIONAL MATCH (c)<-[:PUBLISHED_IN]-(pb:Publication {feedName: "timeline"})-[:CONTAINS]->(p)
-            WITH p, n, cn, cp, pb
-            WHERE cn IS NULL AND cp IS NULL AND pb IS NULL
+            OPTIONAL MATCH (c)<-[:OWNER]-(pr:Reaction)-[:REACTS_TO]->(p)
+            OPTIONAL MATCH (c)<-[:OWNER]-(pc:Comment)-[:UNDER]->(p)
+            WITH p, n, cn, cp, pb, pr, pc
+            WHERE cn IS NULL AND cp IS NULL AND pb IS NULL AND pr IS NULL AND pc IS NULL
             """ + RETURN_RECOMMENDATIONS,
             args
         ).list(this::buildRecommendedPosting);

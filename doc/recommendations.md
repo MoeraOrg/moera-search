@@ -250,7 +250,12 @@ The query then excludes a candidate when any of the following holds:
 
 - the client has `SUBSCRIBED`, `BLOCKS`, or node-level `DONT_RECOMMEND` to the posting's source node;
 - the client has posting-level `WAS_RECOMMENDED` or `DONT_RECOMMEND` for this posting and the requested feed;
-- the posting is already contained in a `timeline` publication at the client node.
+- the posting is already contained in a `timeline` publication at the client node;
+- the client owns any reaction directly on the posting, positive or negative;
+- the client owns a comment under the posting, including a reply to another comment.
+
+Reaction and comment exclusions use the stored `Reaction` and `Comment` nodes, regardless of their age or the requested
+feed. They continue to apply after the corresponding favors expire. Reactions to comments do not exclude the posting.
 
 The first rule deliberately removes sources the client already subscribes to, even though subscribed nodes also
 participate as peer actors in candidate generation. Any `BLOCKS` edge excludes the source regardless of its stored
