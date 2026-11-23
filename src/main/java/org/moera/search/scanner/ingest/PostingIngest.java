@@ -60,6 +60,9 @@ public class PostingIngest {
     private HashtagIngest hashtagIngest;
 
     @Inject
+    private EntryLinksIngest entryLinksIngest;
+
+    @Inject
     private AttachmentIngest attachmentIngest;
 
     @Inject
@@ -145,6 +148,8 @@ public class PostingIngest {
             }
         }
 
+        // Persist link updates before marking this revision as ingested so a failed enqueue can be retried.
+        entryLinksIngest.ingest(nodeName, posting);
         database.writeNoResult(() -> {
             postingRepository.fillPosting(nodeName, posting.getId(), posting);
             postingRepository.updateRecommendationOrder(nodeName, posting.getId());
@@ -211,7 +216,10 @@ public class PostingIngest {
         if (documentId != null) {
             index.delete(documentId);
         }
-        database.writeNoResult(() -> postingRepository.deletePosting(nodeName, postingId));
+        database.writeNoResult(() -> {
+            favorIngest.deletePostingLinks(nodeName, postingId);
+            postingRepository.deletePosting(nodeName, postingId);
+        });
     }
 
     public void addPublication(

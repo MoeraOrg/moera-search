@@ -52,6 +52,9 @@ public class CommentIngest {
     private HashtagIngest hashtagIngest;
 
     @Inject
+    private EntryLinksIngest entryLinksIngest;
+
+    @Inject
     private AttachmentIngest attachmentIngest;
 
     @Inject
@@ -138,6 +141,7 @@ public class CommentIngest {
             }
         }
 
+        entryLinksIngest.ingest(nodeName, comment);
         database.writeNoResult(() ->
             commentRepository.fillComment(nodeName, comment.getPostingId(), comment.getId(), comment)
         );
@@ -201,13 +205,13 @@ public class CommentIngest {
 
     public void delete(String nodeName, String postingId, String commentId) {
         reactionIngest.deleteAll(nodeName, postingId, commentId);
-        favorIngest.deleteComment(nodeName, postingId, commentId);
         // delete the document first, so in the case of failure we will not lose documentId
         String documentId = database.read(() -> commentRepository.getDocumentId(nodeName, postingId, commentId));
         if (documentId != null) {
             index.delete(documentId);
         }
         database.writeNoResult(() -> {
+            favorIngest.deleteComment(nodeName, postingId, commentId);
             commentRepository.deleteComment(nodeName, postingId, commentId);
             postingRepository.updateRecommendationOrder(nodeName, postingId);
         });
@@ -215,12 +219,12 @@ public class CommentIngest {
 
     public void deleteAll(String nodeName, String postingId) {
         reactionIngest.deleteAllInComments(nodeName, postingId);
-        favorIngest.deleteAllComments(nodeName, postingId);
         var documentIds = database.read(() -> commentRepository.getAllDocumentIds(nodeName, postingId));
         if (!documentIds.isEmpty()) {
             index.deleteBulk(documentIds);
         }
         database.writeNoResult(() -> {
+            favorIngest.deleteAllComments(nodeName, postingId);
             commentRepository.deleteAllComments(nodeName, postingId);
             postingRepository.updateRecommendationOrder(nodeName, postingId);
         });

@@ -85,12 +85,39 @@ public class FavorIngest {
         }
     }
 
+    public void mention(String nodeName, String postingId, String commentId, String mentionedName) {
+        database.writeNoResult(() -> favorRepository.createMentionFavor(nodeName, postingId, commentId, mentionedName));
+    }
+
+    public void reference(String nodeName, String postingId, String referencedNodeName, String referencedPostingId) {
+        database.writeNoResult(() ->
+            favorRepository.createReferenceFavors(nodeName, postingId, referencedNodeName, referencedPostingId)
+        );
+    }
+
+    // These deletions use the same transaction as the deletion of their causes.
     public void deleteComment(String nodeName, String postingId, String commentId) {
-        database.writeNoResult(() -> favorRepository.deleteCommentFavors(nodeName, postingId, commentId));
+        favorRepository.deleteCommentFavors(nodeName, postingId, commentId);
     }
 
     public void deleteAllComments(String nodeName, String postingId) {
-        database.writeNoResult(() -> favorRepository.deleteAllCommentFavors(nodeName, postingId));
+        favorRepository.deleteAllCommentFavors(nodeName, postingId);
+    }
+
+    public void deleteMention(
+        String nodeName, String postingId, String commentId, String mentionedName, long receivedAt
+    ) {
+        favorRepository.deleteMentionFavor(nodeName, postingId, commentId, mentionedName, receivedAt);
+    }
+
+    public void deleteReference(
+        String nodeName, String postingId, String referencedNodeName, String referencedPostingId, long receivedAt
+    ) {
+        favorRepository.deleteReferenceFavors(nodeName, postingId, referencedNodeName, referencedPostingId, receivedAt);
+    }
+
+    public void deletePostingLinks(String nodeName, String postingId) {
+        favorRepository.deletePostingLinkFavors(nodeName, postingId);
     }
 
     public void reaction(String nodeName, ReactionInfo reaction) {

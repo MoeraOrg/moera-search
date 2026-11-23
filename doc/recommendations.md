@@ -23,7 +23,7 @@ The important graph entities and edges are:
 - `(pb:Publication)-[:CONTAINS]->(p)` and `(pb)-[:PUBLISHED_IN]->(publisher)`: a copy of a posting in a feed;
 - `(comment:Comment)-[:UNDER]->(p)` and `(reaction:Reaction)-[:REACTS_TO]->(p|comment)`;
 - `(favor:Favor)-[:DONE_BY]->(actor)` and `(favor)-[:DONE_TO]->(node|posting)`;
-- `(favor)-[:CAUSED_BY]->(publication|comment|reaction|onboarding)`;
+- `(favor)-[:CAUSED_BY]->(publication|comment|reaction|onboarding|mention|reference)`;
 - client relationships `FRIEND`, `SUBSCRIBED`, `BLOCKS`, `DONT_RECOMMEND`, and `WAS_RECOMMENDED`.
 
 The principal precomputed properties are:
@@ -104,6 +104,13 @@ Delete ingest removes the favors caused by the deleted publication, comment, or 
 posting reaction also recomputes `recommendationOrder`; bulk deletion does the same. Posting deletion removes its
 comments, reactions, publications, onboarding favor, index document, and graph node.
 
+### Mentions and references
+
+A mention favor connects the posting or comment author to the mentioned node. A reference creates two favors from
+the referring posting's author, one targeting the linked posting and one targeting its owner. Each favor points to
+its `Mention` or `Reference` as the cause and uses its creation time for decay. Removing the cause also removes
+its favors, including when the linked posting is deleted.
+
 ### Favor parameters
 
 | Cause | Value | Lifetime | Targets posting | Targets a node |
@@ -114,6 +121,8 @@ comments, reactions, publications, onboarding favor, index document, and graph n
 | Reply to another user's comment | 5 | 7 days | No | Replied-to owner |
 | Positive reaction to another user's comment | 0.25 | 3 days | No | Comment owner |
 | Novice/returned-node onboarding | 50 | 2 days | Yes | No |
+| Mention in a posting or comment | 10 | 7 days | No | Mentioned node |
+| Link to another posting | 10 | 7 days | Yes | Linked posting owner |
 
 Expired input events are not ingested as favors. Every hour, `FavorIngest.purgeExpired` first recomputes
 `recommendationOrder` for postings having a favor whose deadline has passed, then deletes all expired favors. This
@@ -235,10 +244,9 @@ For an identified client `c`, the first query constructs a distinct union of pos
 1. A posting targeted by any `Favor` whose actor is a node connected from `c` by either `SUBSCRIBED` or `FRIEND`.
 2. A posting targeted by any `Favor` whose actor is the singleton `Machine` node.
 
-This means the useful peer actions are timeline republication, a direct comment, and a positive reaction on the posting,
-because those are the normal events that create posting-targeting favors. Node-targeting reply and comment-reaction
-favors cannot produce a posting candidate. The onboarding favor is performed by `Machine`, so it makes the posting a
-candidate through the global branch for as long as the favor exists. All onboarding favors share the same singleton
+The peer actions that can produce posting candidates are timeline republication, a direct comment, a positive reaction
+on the posting, and a link from another posting. The onboarding favor is performed by `Machine`, so it makes the posting
+a candidate through the global branch for as long as the favor exists. All onboarding favors share the same singleton
 `Machine` actor.
 
 Candidates are deduplicated by the Cypher `UNION` and ordered only by descending `p.recommendationOrder`. The number of

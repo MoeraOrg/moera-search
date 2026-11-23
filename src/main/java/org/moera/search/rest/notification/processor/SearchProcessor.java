@@ -36,6 +36,7 @@ import org.moera.search.scanner.updates.PostingUpdateUpdate;
 import org.moera.search.scanner.updates.PublicationAddUpdate;
 import org.moera.search.scanner.updates.PublicationDeleteUpdate;
 import org.moera.search.scanner.updates.SubscriptionUpdate;
+import org.moera.search.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.ObjectUtils;
@@ -65,101 +66,106 @@ public class SearchProcessor {
                 database.writeNoResult(() -> nodeRepository.rescanName(notification.getSenderNodeName()));
                 break;
             case FRIEND: {
-                var details = notification.getFriendUpdate();
+                String friendName = Util.expandNodeName(notification.getFriendUpdate().getNodeName());
                 log.info(
                     "Node {} added node {} to friends",
-                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(details.getNodeName())
+                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(friendName)
                 );
-                nodeIngest.newNode(details.getNodeName());
+                nodeIngest.newNode(friendName);
                 updateQueue.offer(
-                    new FriendshipUpdate(false, notification.getSenderNodeName(), details.getNodeName())
+                    new FriendshipUpdate(false, notification.getSenderNodeName(), friendName)
                 );
                 break;
             }
             case UNFRIEND: {
-                var details = notification.getFriendUpdate();
+                String friendName = Util.expandNodeName(notification.getFriendUpdate().getNodeName());
                 log.info(
                     "Node {} removed node {} from friends",
-                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(details.getNodeName())
+                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(friendName)
                 );
-                nodeIngest.newNode(details.getNodeName());
+                nodeIngest.newNode(friendName);
                 updateQueue.offer(
-                    new FriendshipUpdate(true, notification.getSenderNodeName(), details.getNodeName())
+                    new FriendshipUpdate(true, notification.getSenderNodeName(), friendName)
                 );
                 break;
             }
             case SUBSCRIBE: {
                 var details = notification.getSubscriptionUpdate();
+                String subscriptionName = Util.expandNodeName(details.getNodeName());
                 log.info(
                     "Node {} subscribed to node {}",
-                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(details.getNodeName())
+                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(subscriptionName)
                 );
-                nodeIngest.newNode(details.getNodeName());
+                nodeIngest.newNode(subscriptionName);
                 updateQueue.offer(
                     new SubscriptionUpdate(
-                        false, notification.getSenderNodeName(), details.getNodeName(), details.getFeedName()
+                        false, notification.getSenderNodeName(), subscriptionName, details.getFeedName()
                     )
                 );
                 break;
             }
             case UNSUBSCRIBE: {
                 var details = notification.getSubscriptionUpdate();
+                String subscriptionName = Util.expandNodeName(details.getNodeName());
                 log.info(
                     "Node {} unsubscribed from node {}",
-                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(details.getNodeName())
+                    LogUtil.format(notification.getSenderNodeName()), LogUtil.format(subscriptionName)
                 );
-                nodeIngest.newNode(details.getNodeName());
+                nodeIngest.newNode(subscriptionName);
                 updateQueue.offer(
                     new SubscriptionUpdate(
-                        true, notification.getSenderNodeName(), details.getNodeName(), details.getFeedName()
+                        true, notification.getSenderNodeName(), subscriptionName, details.getFeedName()
                     )
                 );
                 break;
             }
             case BLOCK: {
                 var details = notification.getBlockUpdate();
+                String blockedName = Util.expandNodeName(details.getNodeName());
                 log.info(
                     "Node {} blocked {} the node {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(Objects.toString(details.getBlockedOperation())),
-                    LogUtil.format(details.getNodeName())
+                    LogUtil.format(blockedName)
                 );
-                nodeIngest.newNode(details.getNodeName());
+                nodeIngest.newNode(blockedName);
                 updateQueue.offer(
                     new BlockingUpdate(
-                        false, notification.getSenderNodeName(), details.getNodeName(), details.getBlockedOperation()
+                        false, notification.getSenderNodeName(), blockedName, details.getBlockedOperation()
                     )
                 );
                 break;
             }
             case UNBLOCK: {
                 var details = notification.getBlockUpdate();
+                String blockedName = Util.expandNodeName(details.getNodeName());
                 log.info(
                     "Node {} unblocked {} the node {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(Objects.toString(details.getBlockedOperation())),
-                    LogUtil.format(details.getNodeName())
+                    LogUtil.format(blockedName)
                 );
-                nodeIngest.newNode(details.getNodeName());
+                nodeIngest.newNode(blockedName);
                 updateQueue.offer(
                     new BlockingUpdate(
-                        true, notification.getSenderNodeName(), details.getNodeName(), details.getBlockedOperation()
+                        true, notification.getSenderNodeName(), blockedName, details.getBlockedOperation()
                     )
                 );
                 break;
             }
             case POSTING_ADD: {
                 var details = notification.getPostingUpdate();
+                String sourceName = Util.expandNodeName(details.getNodeName());
                 log.info(
                     "Node {} published posting {} from node {} in feed {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(details.getPostingId()),
-                    LogUtil.format(details.getNodeName()),
+                    LogUtil.format(sourceName),
                     LogUtil.format(details.getFeedName())
                 );
                 boolean inTimeline = Objects.equals(details.getFeedName(), Feed.TIMELINE);
                 boolean inNews = Objects.equals(details.getFeedName(), Feed.NEWS);
-                boolean isOriginal = Objects.equals(details.getNodeName(), notification.getSenderNodeName());
+                boolean isOriginal = Objects.equals(sourceName, notification.getSenderNodeName());
                 if (isOriginal && inTimeline) {
                     updateQueue.offer(
                         new PostingAddUpdate(notification.getSenderNodeName(), details.getPostingId())
@@ -167,11 +173,11 @@ public class SearchProcessor {
                 }
                 if (inTimeline || inNews) {
                     if (!isOriginal) {
-                        nodeIngest.newNode(details.getNodeName());
+                        nodeIngest.newNode(sourceName);
                     }
                     updateQueue.offer(
                         new PublicationAddUpdate(
-                            details.getNodeName(),
+                            sourceName,
                             details.getPostingId(),
                             notification.getSenderNodeName(),
                             details.getFeedName(),
@@ -184,15 +190,16 @@ public class SearchProcessor {
             }
             case POSTING_UPDATE: {
                 var details = notification.getPostingUpdate();
+                String sourceName = Util.expandNodeName(details.getNodeName());
                 log.info(
                     "Node {} updated posting {} from node {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(details.getPostingId()),
-                    LogUtil.format(details.getNodeName())
+                    LogUtil.format(sourceName)
                 );
-                boolean isOriginal = Objects.equals(details.getNodeName(), notification.getSenderNodeName());
+                boolean isOriginal = Objects.equals(sourceName, notification.getSenderNodeName());
                 if (!isOriginal) {
-                    nodeIngest.newNode(details.getNodeName());
+                    nodeIngest.newNode(sourceName);
                     break; // other changes from non-original nodes are irrelevant
                 }
                 updateQueue.offer(new PostingUpdateUpdate(notification.getSenderNodeName(), details.getPostingId()));
@@ -200,26 +207,27 @@ public class SearchProcessor {
             }
             case POSTING_DELETE: {
                 var details = notification.getPostingUpdate();
+                String sourceName = Util.expandNodeName(details.getNodeName());
                 String storyId = ObjectUtils.isEmpty(details.getStoryId()) ? null : details.getStoryId();
                 log.info(
                     "Node {} deleted posting {} from node {}, story {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(details.getPostingId()),
-                    LogUtil.format(details.getNodeName()),
+                    LogUtil.format(sourceName),
                     LogUtil.format(storyId)
                 );
-                boolean isOriginal = Objects.equals(details.getNodeName(), notification.getSenderNodeName());
+                boolean isOriginal = Objects.equals(sourceName, notification.getSenderNodeName());
                 if (isOriginal && storyId == null) {
                     updateQueue.offer(
                         new PostingDeleteUpdate(notification.getSenderNodeName(), details.getPostingId())
                     );
                 } else {
                     if (!isOriginal) {
-                        nodeIngest.newNode(details.getNodeName());
+                        nodeIngest.newNode(sourceName);
                     }
                     updateQueue.offer(
                         new PublicationDeleteUpdate(
-                            details.getNodeName(), details.getPostingId(), notification.getSenderNodeName(), storyId
+                            sourceName, details.getPostingId(), notification.getSenderNodeName(), storyId
                         )
                     );
                 }
@@ -272,30 +280,31 @@ public class SearchProcessor {
             }
             case REACTION_ADD: {
                 var details = notification.getReactionUpdate();
+                String ownerName = Util.expandNodeName(details.getOwnerName());
                 if (details.getCommentId() == null) {
                     log.info(
                         "Node {} received a reaction from node {} to posting {}",
                         LogUtil.format(notification.getSenderNodeName()),
-                        LogUtil.format(details.getOwnerName()),
+                        LogUtil.format(ownerName),
                         LogUtil.format(details.getPostingId())
                     );
                     updateQueue.offer(
                         new PostingReactionAddUpdate(
-                            notification.getSenderNodeName(), details.getPostingId(), details.getOwnerName()
+                            notification.getSenderNodeName(), details.getPostingId(), ownerName
                         )
                     );
                 } else {
                     log.info(
                         "Node {} received a reaction from node {} to comment {} to posting {}",
                         LogUtil.format(notification.getSenderNodeName()),
-                        LogUtil.format(details.getOwnerName()),
+                        LogUtil.format(ownerName),
                         LogUtil.format(details.getCommentId()),
                         LogUtil.format(details.getPostingId())
                     );
                     updateQueue.offer(
                         new CommentReactionAddUpdate(
                             notification.getSenderNodeName(), details.getPostingId(), details.getCommentId(),
-                            details.getOwnerName()
+                            ownerName
                         )
                     );
                 }
@@ -303,30 +312,31 @@ public class SearchProcessor {
             }
             case REACTION_DELETE: {
                 var details = notification.getReactionUpdate();
+                String ownerName = Util.expandNodeName(details.getOwnerName());
                 if (details.getCommentId() == null) {
                     log.info(
                         "Node {} deleted a reaction from node {} to posting {}",
                         LogUtil.format(notification.getSenderNodeName()),
-                        LogUtil.format(details.getOwnerName()),
+                        LogUtil.format(ownerName),
                         LogUtil.format(details.getPostingId())
                     );
                     updateQueue.offer(
                         new PostingReactionDeleteUpdate(
-                            notification.getSenderNodeName(), details.getPostingId(), details.getOwnerName()
+                            notification.getSenderNodeName(), details.getPostingId(), ownerName
                         )
                     );
                 } else {
                     log.info(
                         "Node {} deleted a reaction from node {} to comment {} to posting {}",
                         LogUtil.format(notification.getSenderNodeName()),
-                        LogUtil.format(details.getOwnerName()),
+                        LogUtil.format(ownerName),
                         LogUtil.format(details.getCommentId()),
                         LogUtil.format(details.getPostingId())
                     );
                     updateQueue.offer(
                         new CommentReactionDeleteUpdate(
                             notification.getSenderNodeName(), details.getPostingId(), details.getCommentId(),
-                            details.getOwnerName()
+                            ownerName
                         )
                     );
                 }
@@ -390,17 +400,18 @@ public class SearchProcessor {
             }
             case POSTING_UPDATE_MEDIA: {
                 var details = notification.getPostingMediaUpdate();
+                String remoteMediaNodeName = Util.expandNodeName(details.getRemoteMediaNodeName());
                 log.info(
                     "Node {} updated location of remote media {} from node {} attached to posting {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(details.getRemoteMediaId()),
-                    LogUtil.format(details.getRemoteMediaNodeName()),
+                    LogUtil.format(remoteMediaNodeName),
                     LogUtil.format(details.getPostingId())
                 );
                 updateQueue.offer(
                     new PostingMediaUpdateUpdate(
                         notification.getSenderNodeName(), details.getPostingId(), details.getMediaId(),
-                        details.getRemoteMediaNodeName(), details.getRemoteMediaId(), details.getTitle(),
+                        remoteMediaNodeName, details.getRemoteMediaId(), details.getTitle(),
                         details.getTextContent()
                     )
                 );
@@ -417,25 +428,26 @@ public class SearchProcessor {
                 updateQueue.offer(
                     new PostingMediaTextUpdateUpdate(
                         notification.getSenderNodeName(), details.getPostingId(), details.getMediaId(),
-                        details.getMediaNodeName(), details.getTitle(), details.getTextContent()
+                        Util.expandNodeName(details.getMediaNodeName()), details.getTitle(), details.getTextContent()
                     )
                 );
                 break;
             }
             case COMMENT_UPDATE_MEDIA: {
                 var details = notification.getCommentMediaUpdate();
+                String remoteMediaNodeName = Util.expandNodeName(details.getRemoteMediaNodeName());
                 log.info(
                     "Node {} updated location of remote media {} from node {} attached to comment {} to posting {}",
                     LogUtil.format(notification.getSenderNodeName()),
                     LogUtil.format(details.getRemoteMediaId()),
-                    LogUtil.format(details.getRemoteMediaNodeName()),
+                    LogUtil.format(remoteMediaNodeName),
                     LogUtil.format(details.getCommentId()),
                     LogUtil.format(details.getPostingId())
                 );
                 updateQueue.offer(
                     new CommentMediaUpdateUpdate(
                         notification.getSenderNodeName(), details.getPostingId(), details.getCommentId(),
-                        details.getMediaId(), details.getRemoteMediaNodeName(), details.getRemoteMediaId(),
+                        details.getMediaId(), remoteMediaNodeName, details.getRemoteMediaId(),
                         details.getTitle(), details.getTextContent()
                     )
                 );
@@ -453,7 +465,8 @@ public class SearchProcessor {
                 updateQueue.offer(
                     new CommentMediaTextUpdateUpdate(
                         notification.getSenderNodeName(), details.getPostingId(), details.getCommentId(),
-                        details.getMediaId(), details.getMediaNodeName(), details.getTitle(), details.getTextContent()
+                        details.getMediaId(), Util.expandNodeName(details.getMediaNodeName()), details.getTitle(),
+                        details.getTextContent()
                     )
                 );
                 break;

@@ -5,13 +5,135 @@ import java.util.HashMap;
 import java.util.Map;
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
 public class FavorRepository {
 
+    private static final String MERGE_LINK_FAVOR = """
+        WITH link, actor, recipient, link.createdAt + $decayHours * 3600000 AS deadline
+        WHERE deadline >= timestamp()
+        MERGE (link)<-[:CAUSED_BY]-(f:Favor)-[:DONE_TO]->(recipient)
+            ON CREATE
+                SET f.value = $value,
+                    f.decayHours = $decayHours,
+                    f.createdAt = link.createdAt,
+                    f.deadline = deadline
+        MERGE (f)-[:DONE_BY]->(actor)
+        """;
+
     @Inject
     private Database database;
+
+    private static String mentionEntry(String commentId) {
+        return commentId == null
+            ? """
+              MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(entry:Posting {id: $postingId})
+              """
+            : """
+              MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
+                    <-[:UNDER]-(entry:Comment {id: $commentId})
+              """;
+    }
+
+    public void createMentionFavor(String nodeName, String postingId, String commentId, String mentionedName) {
+        database.tx().run(
+            mentionEntry(commentId) + """
+            MATCH (entry)<-[:MENTIONED_IN]-(link:Mention)-[:MENTIONS]->(recipient:MoeraNode {name: $mentionedName}),
+                  (entry)-[:OWNER]->(actor:MoeraNode)
+            """ + MERGE_LINK_FAVOR,
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "mentionedName", mentionedName,
+                "value", FavorType.MENTION.getValue(),
+                "decayHours", FavorType.MENTION.getDecayHours()
+            )
+        );
+    }
+
+    public void deleteMentionFavor(
+        String nodeName, String postingId, String commentId, String mentionedName, long receivedAt
+    ) {
+        database.tx().run(
+            mentionEntry(commentId) + """
+            MATCH (entry)<-[:MENTIONED_IN]-(link:Mention)-[:MENTIONS]->(:MoeraNode {name: $mentionedName}),
+                  (link)<-[:CAUSED_BY]-(f:Favor)
+            WHERE link.createdAt <= $receivedAt
+            DETACH DELETE f
+            """,
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "mentionedName", mentionedName,
+                "receivedAt", receivedAt
+            )
+        );
+    }
+
+    public void createReferenceFavors(
+        String nodeName, String postingId, String referencedNodeName, String referencedPostingId
+    ) {
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(source:Posting {id: $postingId})
+                  <-[:REFERRED_IN]-(link:Reference)-[:REFERS]->(target:Posting {id: $referencedPostingId})
+                  -[:SOURCE]->(:MoeraNode {name: $referencedNodeName}),
+                  (source)-[:OWNER]->(actor:MoeraNode), (target)-[:OWNER]->(owner:MoeraNode)
+            UNWIND [target, owner] AS recipient
+            """ + MERGE_LINK_FAVOR,
+            Map.of(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "referencedNodeName", referencedNodeName,
+                "referencedPostingId", referencedPostingId,
+                "value", FavorType.REFERENCE.getValue(),
+                "decayHours", FavorType.REFERENCE.getDecayHours()
+            )
+        );
+    }
+
+    public void deleteReferenceFavors(
+        String nodeName, String postingId, String referencedNodeName, String referencedPostingId, long receivedAt
+    ) {
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
+                  <-[:REFERRED_IN]-(link:Reference)-[:REFERS]->(:Posting {id: $referencedPostingId})
+                  -[:SOURCE]->(:MoeraNode {name: $referencedNodeName}),
+                  (link)<-[:CAUSED_BY]-(f:Favor)
+            WHERE link.createdAt <= $receivedAt
+            DETACH DELETE f
+            """,
+            Map.of(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "referencedNodeName", referencedNodeName,
+                "referencedPostingId", referencedPostingId,
+                "receivedAt", receivedAt
+            )
+        );
+    }
+
+    public void deletePostingLinkFavors(String nodeName, String postingId) {
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
+            // Lock the posting before collecting incoming and outgoing links.
+            SET p._deleting = true
+            WITH p
+            MATCH (p)<-[:MENTIONED_IN|REFERRED_IN|REFERS]-(:Mention|Reference)<-[:CAUSED_BY]-(f:Favor)
+            DETACH DELETE f
+            """,
+            Map.of(
+                "nodeName", nodeName,
+                "postingId", postingId
+            )
+        );
+    }
 
     public void createPublicationFavors(
         String nodeName, String postingId, String publisherName, String storyId, long createdAt, long deadline
@@ -158,7 +280,7 @@ public class FavorRepository {
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
-                  <-[:UNDER]-(:Comment {id: $commentId})<-[:CAUSED_BY]-(f:Favor)
+                  <-[:UNDER]-(:Comment {id: $commentId})<-[:MENTIONED_IN*0..1]-()<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
             Map.of(
@@ -173,7 +295,7 @@ public class FavorRepository {
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
-                  <-[:UNDER]-(:Comment)<-[:CAUSED_BY]-(f:Favor)
+                  <-[:UNDER]-(:Comment)<-[:MENTIONED_IN*0..1]-()<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
             Map.of(

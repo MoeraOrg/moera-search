@@ -7,7 +7,6 @@ import jakarta.inject.Inject;
 import jakarta.json.JsonException;
 
 import org.moera.lib.crypto.CryptoUtil;
-import org.moera.lib.naming.NodeName;
 import org.moera.lib.node.types.NotificationPacket;
 import org.moera.lib.node.types.Result;
 import org.moera.lib.node.types.notifications.Notification;
@@ -21,6 +20,7 @@ import org.moera.search.auth.IncorrectSignatureException;
 import org.moera.search.global.ApiController;
 import org.moera.search.global.NoCache;
 import org.moera.search.rest.notification.NotificationRouter;
+import org.moera.search.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,7 +63,8 @@ public class NotificationController {
             Instant.ofEpochSecond(packet.getCreatedAt()).plus(10, ChronoUnit.MINUTES).isAfter(Instant.now()),
             "notification.created-at.too-old"
         );
-        if (!verifySignature(packet)) {
+        String senderName = Util.expandNodeName(packet.getNodeName());
+        if (!verifySignature(packet, senderName)) {
             throw new IncorrectSignatureException();
         }
 
@@ -76,7 +77,7 @@ public class NotificationController {
 
         notification.validate();
 
-        notification.setSenderNodeName(packet.getNodeName());
+        notification.setSenderNodeName(senderName);
         notification.setSenderFullName(packet.getFullName());
         notification.setSenderSourceUri(packet.getNodeSourceUri());
         notification.setSenderGender(packet.getGender());
@@ -90,19 +91,14 @@ public class NotificationController {
         return Result.OK;
     }
 
-    private boolean verifySignature(NotificationPacket packet) {
-        byte[] signingKey = fetchSigningKey(packet.getNodeName());
-        if (signingKey == null) {
+    private boolean verifySignature(NotificationPacket packet, String senderName) {
+        var nameInfo = namingCache.get(senderName);
+        if (nameInfo == null || nameInfo.getSigningKey() == null) {
             return false;
         }
 
         byte[] fingerprint = NotificationPacketFingerprintBuilder.build(packet.getSignatureVersion(), packet);
-        return CryptoUtil.verifySignature(fingerprint, packet.getSignature(), signingKey);
-    }
-
-    private byte[] fetchSigningKey(String ownerName) {
-        var nameInfo = namingCache.get(NodeName.expand(ownerName));
-        return nameInfo != null ? nameInfo.getSigningKey() : null;
+        return CryptoUtil.verifySignature(fingerprint, packet.getSignature(), nameInfo.getSigningKey());
     }
 
 }

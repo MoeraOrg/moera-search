@@ -7,6 +7,9 @@ import java.time.Instant;
 import java.util.Base64;
 
 import com.github.jknack.handlebars.Handlebars.SafeString;
+import org.moera.lib.naming.NodeName;
+import org.moera.lib.naming.NodeNameParsingException;
+import org.moera.lib.node.types.validate.ValidationFailure;
 import org.springframework.web.util.HtmlUtils;
 
 public class Util {
@@ -87,6 +90,14 @@ public class Util {
 
     public static Short toShort(Long value) {
         return value != null ? value.shortValue() : null;
+    }
+
+    public static String expandNodeName(String name) {
+        try {
+            return NodeName.expand(name);
+        } catch (NodeNameParsingException | IndexOutOfBoundsException e) {
+            throw new ValidationFailure("invalid-syntax");
+        }
     }
 
 }

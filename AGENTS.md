@@ -9,3 +9,9 @@
 
 - Use `@Inject` on fields for dependency injection. Do not annotate constructors with `@Inject`.
 - Do not pass dependencies through constructors.
+
+## Neo4j
+
+- Use only Cypher features and procedures available in Neo4j Community Edition 2025.04+, including in migrations.
+- Verify new or modified Cypher against Community Edition. If a query uses APOC, verify it with the compatible APOC
+  plugin for Community Edition.

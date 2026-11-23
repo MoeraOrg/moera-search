@@ -87,7 +87,8 @@ public class PostingRepository {
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
-            DETACH DELETE p
+            OPTIONAL MATCH (p)<-[:MENTIONED_IN|REFERRED_IN|REFERS]-(link:Mention|Reference)
+            DETACH DELETE link, p
             """,
             Map.of(
                 "nodeName", nodeName,

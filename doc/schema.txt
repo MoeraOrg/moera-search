@@ -120,6 +120,9 @@ UNIQUE media_file_id ON (id)
 
 (:Machine) UNIQUE
 
+(:Mention)
+createdAt           int NOT NULL            (ms timestamp)
+
 (:MoeraNode)
 name                string NOT NULL
 fullName            string
@@ -217,6 +220,9 @@ emoji               int NOT NULL
 createdAt           int NOT NULL            (sec timestamp)
 viewPrincipal       string
 
+(:Reference)
+createdAt           int NOT NULL            (ms timestamp)
+
 (:Upgrade) UNIQUE
 
 (:Version) UNIQUE
@@ -233,7 +239,7 @@ shape               string
 (:MoeraNode)-[:BLOCKS]->(:MoeraNode)
 blockedOperation    string NOT NULL         (BlockedOperation)
 
-(:Favor)-[:CAUSED_BY]->(:Publication|Comment|Reaction|Onboarding)
+(:Favor)-[:CAUSED_BY]->(:Publication|Comment|Reaction|Onboarding|Mention|Reference)
 
 (:MoeraNode)-[:CLOSE_TO]->(:MoeraNode)
 distance            float NOT NULL
@@ -256,6 +262,10 @@ feedName            string NOT NULL
 mediaNodeName       string
 mediaId             string
 
+(:Mention)-[:MENTIONED_IN]->(:Posting|Comment)
+
+(:Mention)-[:MENTIONS]->(:MoeraNode)
+
 (:MoeraNode)-[:FRIEND]->(:MoeraNode)
 
 (:MoeraNode)<-[:OWNER]-(:Posting|Comment|Reaction)
@@ -263,6 +273,10 @@ mediaId             string
 (:Publication)-[:PUBLISHED_IN]->(:MoeraNode)
 
 (:Reaction)-[:REACTS_TO]->(:Posting|Comment)
+
+(:Reference)-[:REFERRED_IN]->(:Posting)     (posting containing the link)
+
+(:Reference)-[:REFERS]->(:Posting)          (linked posting)
 
 (:Comment)-[:REPLIED_TO]->(:Comment)
 

@@ -40,8 +40,8 @@ class SearchProcessorTest {
 
     @Test
     void originalTimelinePostingQueuesEachPublicationAfterPosting() {
-        processor.searchContentUpdated(notification("source", Feed.TIMELINE, "first-story", 100L));
-        processor.searchContentUpdated(notification("source", Feed.TIMELINE, "second-story", 200L));
+        processor.searchContentUpdated(notification("source_0", Feed.TIMELINE, "first-story", 100L));
+        processor.searchContentUpdated(notification("source_0", Feed.TIMELINE, "second-story", 200L));
 
         assertThat(updateQueue.updates).extracting(Object::getClass).containsExactly(
             PostingAddUpdate.class, PublicationAddUpdate.class, PostingAddUpdate.class, PublicationAddUpdate.class
@@ -54,15 +54,15 @@ class SearchProcessorTest {
             PublicationAddJob.Parameters::getStoryId,
             PublicationAddJob.Parameters::getPublishedAt
         ).containsExactly(
-            tuple("source", "posting-id", "source", "timeline", "first-story", 100L),
-            tuple("source", "posting-id", "source", "timeline", "second-story", 200L)
+            tuple("source_0", "posting-id", "source_0", "timeline", "first-story", 100L),
+            tuple("source_0", "posting-id", "source_0", "timeline", "second-story", 200L)
         );
         assertThat(nodeIngest.names).isEmpty();
     }
 
     @Test
     void originalNewsPostingQueuesPublicationWithoutAddingPosting() {
-        processor.searchContentUpdated(notification("source", Feed.NEWS, "news-story", 300L));
+        processor.searchContentUpdated(notification("source_0", Feed.NEWS, "news-story", 300L));
 
         assertThat(updateQueue.updates).hasSize(1).allSatisfy(update ->
             assertThat(update).isInstanceOf(PublicationAddUpdate.class)
@@ -72,14 +72,14 @@ class SearchProcessorTest {
             PublicationAddJob.Parameters::getFeedName,
             PublicationAddJob.Parameters::getStoryId,
             PublicationAddJob.Parameters::getPublishedAt
-        ).containsExactly(tuple("source", "news", "news-story", 300L));
+        ).containsExactly(tuple("source_0", "news", "news-story", 300L));
         assertThat(nodeIngest.names).isEmpty();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"timeline", "news"})
     void foreignPostingQueuesPublicationAtSender(String feedName) {
-        processor.searchContentUpdated(notification("publisher", feedName, "foreign-story", 400L));
+        processor.searchContentUpdated(notification("publisher_0", feedName, "foreign-story", 400L));
 
         assertThat(updateQueue.updates).hasSize(1).allSatisfy(update ->
             assertThat(update).isInstanceOf(PublicationAddUpdate.class)
@@ -91,12 +91,12 @@ class SearchProcessorTest {
             PublicationAddJob.Parameters::getFeedName,
             PublicationAddJob.Parameters::getStoryId,
             PublicationAddJob.Parameters::getPublishedAt
-        ).containsExactly(tuple("source", "posting-id", "publisher", feedName, "foreign-story", 400L));
-        assertThat(nodeIngest.names).containsExactly("source");
+        ).containsExactly(tuple("source_0", "posting-id", "publisher_0", feedName, "foreign-story", 400L));
+        assertThat(nodeIngest.names).containsExactly("source_0");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"source", "publisher"})
+    @ValueSource(strings = {"source_0", "publisher_0"})
     void otherFeedsAreIgnored(String senderName) {
         processor.searchContentUpdated(notification(senderName, "custom", "custom-story", 500L));
 
@@ -105,7 +105,7 @@ class SearchProcessorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"source", "publisher"})
+    @ValueSource(strings = {"source_0", "publisher_0"})
     void deletionWithStoryQueuesOnlyThatPublication(String senderName) {
         var notification = notification(senderName, Feed.TIMELINE, "story-to-delete", 0L);
         notification.setUpdateType(SearchContentUpdateType.POSTING_DELETE);
@@ -115,7 +115,7 @@ class SearchProcessorTest {
         assertThat(updateQueue.updates).hasSize(1);
         assertThat(updateQueue.updates.getFirst()).isInstanceOf(PublicationDeleteUpdate.class);
         var parameters = ((PublicationDeleteUpdate) updateQueue.updates.getFirst()).getJobParameters();
-        assertThat(parameters.getNodeName()).isEqualTo("source");
+        assertThat(parameters.getNodeName()).isEqualTo("source_0");
         assertThat(parameters.getPostingId()).isEqualTo("posting-id");
         assertThat(parameters.getPublisherName()).isEqualTo(senderName);
         var serialized = new ObjectMapper().valueToTree(parameters);
@@ -126,7 +126,7 @@ class SearchProcessorTest {
     @ParameterizedTest
     @NullAndEmptySource
     void originalDeletionWithoutStoryQueuesEntirePosting(String storyId) {
-        var notification = notification("source", Feed.TIMELINE, storyId, 0L);
+        var notification = notification("source_0", Feed.TIMELINE, storyId, 0L);
         notification.setUpdateType(SearchContentUpdateType.POSTING_DELETE);
 
         processor.searchContentUpdated(notification);
@@ -134,7 +134,7 @@ class SearchProcessorTest {
         assertThat(updateQueue.updates).hasSize(1);
         assertThat(updateQueue.updates.getFirst()).isInstanceOf(PostingDeleteUpdate.class);
         var parameters = ((PostingDeleteUpdate) updateQueue.updates.getFirst()).getJobParameters();
-        assertThat(parameters.getNodeName()).isEqualTo("source");
+        assertThat(parameters.getNodeName()).isEqualTo("source_0");
         assertThat(parameters.getPostingId()).isEqualTo("posting-id");
         assertThat(nodeIngest.names).isEmpty();
     }
@@ -142,7 +142,7 @@ class SearchProcessorTest {
     @ParameterizedTest
     @NullAndEmptySource
     void foreignDeletionWithoutStoryQueuesAllPublicationsAtSender(String storyId) {
-        var notification = notification("publisher", Feed.TIMELINE, storyId, 0L);
+        var notification = notification("publisher_0", Feed.TIMELINE, storyId, 0L);
         notification.setUpdateType(SearchContentUpdateType.POSTING_DELETE);
 
         processor.searchContentUpdated(notification);
@@ -150,11 +150,11 @@ class SearchProcessorTest {
         assertThat(updateQueue.updates).hasSize(1);
         assertThat(updateQueue.updates.getFirst()).isInstanceOf(PublicationDeleteUpdate.class);
         var parameters = ((PublicationDeleteUpdate) updateQueue.updates.getFirst()).getJobParameters();
-        assertThat(parameters.getNodeName()).isEqualTo("source");
+        assertThat(parameters.getNodeName()).isEqualTo("source_0");
         assertThat(parameters.getPostingId()).isEqualTo("posting-id");
-        assertThat(parameters.getPublisherName()).isEqualTo("publisher");
+        assertThat(parameters.getPublisherName()).isEqualTo("publisher_0");
         assertThat(parameters.getStoryId()).isNull();
-        assertThat(nodeIngest.names).containsExactly("source");
+        assertThat(nodeIngest.names).containsExactly("source_0");
     }
 
     private SearchContentUpdatedNotification notification(

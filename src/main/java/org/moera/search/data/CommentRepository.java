@@ -409,7 +409,8 @@ public class CommentRepository {
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
                   <-[:UNDER]-(c:Comment {id: $commentId})
-            DETACH DELETE c
+            OPTIONAL MATCH (c)<-[:MENTIONED_IN]-(m:Mention)
+            DETACH DELETE m, c
             """,
             Map.of(
                 "nodeName", nodeName,
@@ -423,7 +424,8 @@ public class CommentRepository {
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:UNDER]-(c:Comment)
-            DETACH DELETE c
+            OPTIONAL MATCH (c)<-[:MENTIONED_IN]-(m:Mention)
+            DETACH DELETE m, c
             """,
             Map.of(
                 "nodeName", nodeName,

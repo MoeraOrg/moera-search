@@ -1,13 +1,17 @@
 package org.moera.search.scanner;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -15,14 +19,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.moera.search.data.CommentRepository;
 import org.moera.search.data.Database;
+import org.moera.search.data.MentionRepository;
 import org.moera.search.data.NodeRepository;
 import org.moera.search.data.PendingUpdate;
 import org.moera.search.data.PendingUpdateRepository;
 import org.moera.search.data.PostingRepository;
 import org.moera.search.data.PublicationRepository;
+import org.moera.search.data.ReferenceRepository;
 import org.moera.search.job.Job;
 import org.moera.search.job.Jobs;
+import org.moera.search.scanner.updates.MentionJob;
+import org.moera.search.scanner.updates.MentionUpdate;
 import org.moera.search.scanner.updates.PostingAddJob;
 import org.moera.search.scanner.updates.PostingAddUpdate;
 import org.moera.search.scanner.updates.PostingDeleteJob;
@@ -31,6 +40,9 @@ import org.moera.search.scanner.updates.PublicationAddJob;
 import org.moera.search.scanner.updates.PublicationAddUpdate;
 import org.moera.search.scanner.updates.PublicationDeleteJob;
 import org.moera.search.scanner.updates.PublicationDeleteUpdate;
+import org.moera.search.scanner.updates.ReferenceJob;
+import org.moera.search.scanner.updates.ReferenceUpdate;
+import org.moera.search.util.PostingLocation;
 import org.neo4j.driver.Result;
 import org.neo4j.driver.TransactionContext;
 import org.neo4j.driver.Values;
@@ -46,6 +58,9 @@ class DeletionQueueTest {
     private final List<PendingUpdate<?>> updates = new ArrayList<>();
     private final RecordingDatabase database = new RecordingDatabase();
     private final PostingState postings = new PostingState();
+    private final CommentRepository comments = mock(CommentRepository.class);
+    private final MentionRepository mentions = mock(MentionRepository.class);
+    private final ReferenceRepository references = mock(ReferenceRepository.class);
     private final TimelineState timeline = new TimelineState();
     private final RecordingJobs jobs = new RecordingJobs();
     private final RecordingPendingUpdates pendingUpdates = new RecordingPendingUpdates();
@@ -58,6 +73,9 @@ class DeletionQueueTest {
         var beans = new DefaultListableBeanFactory();
         beans.registerSingleton("database", database);
         beans.registerSingleton("postingRepository", postings);
+        beans.registerSingleton("commentRepository", comments);
+        beans.registerSingleton("mentionRepository", mentions);
+        beans.registerSingleton("referenceRepository", references);
         beans.registerSingleton("nodeRepository", timeline);
         beans.registerSingleton("publicationRepository", publications);
         beans.registerSingleton("jobs", jobs);
@@ -243,6 +261,67 @@ class DeletionQueueTest {
         assertThat(updates).containsExactly(addition);
     }
 
+    @Test
+    void mentionAdditionAndDeletionWaitForTheCommentAndRunInOrder() {
+        postings.present = true;
+        var addition = add(new MentionUpdate(false, "source", "post", "comment", "mentioned", 100, "revision"));
+        var deletion = add(new MentionUpdate(true, "source", "post", "comment", "mentioned", 200, "revision"));
+
+        process();
+        assertThat(jobs.started).isEmpty();
+        assertThat(updates).containsExactly(addition, deletion);
+
+        when(comments.exists("source", "post", "comment")).thenReturn(true);
+        process();
+        assertThat(updates).containsExactly(deletion);
+        process();
+        assertThat(updates).containsExactly(deletion);
+        assertThat(jobs.started).containsExactly(MentionJob.class);
+
+        when(mentions.exists("source", "post", "comment", "mentioned")).thenReturn(true);
+        process();
+        assertThat(jobs.started).containsExactly(MentionJob.class, MentionJob.class);
+        assertThat(updates).isEmpty();
+    }
+
+    @Test
+    void referenceAdditionAndDeletionWaitForTheReferencedPostingAndRunInOrder() {
+        postings.locations.add(new PostingLocation("source", "post"));
+        var addition = add(new ReferenceUpdate(false, "source", "post", "target", "post", 100, "revision"));
+        var deletion = add(new ReferenceUpdate(true, "source", "post", "target", "post", 200, "revision"));
+
+        process();
+        assertThat(jobs.started).isEmpty();
+        assertThat(updates).containsExactly(addition, deletion);
+
+        postings.locations.add(new PostingLocation("target", "post"));
+        process();
+        assertThat(updates).containsExactly(deletion);
+        process();
+        assertThat(updates).containsExactly(deletion);
+        assertThat(jobs.started).containsExactly(ReferenceJob.class);
+
+        when(references.exists("source", "post", "target", "post")).thenReturn(true);
+        process();
+        assertThat(jobs.started).containsExactly(ReferenceJob.class, ReferenceJob.class);
+        assertThat(updates).isEmpty();
+    }
+
+    @Test
+    void commentAppearingDuringQueuePassCannotLetRemovalOvertakeAddition() {
+        when(comments.exists("source", "post", "comment")).thenReturn(false, true);
+        var addition = add(new MentionUpdate(false, "source", "post", "comment", "mentioned", 100, "revision"));
+        var deletion = add(new MentionUpdate(true, "source", "post", "comment", "mentioned", 200, "revision"));
+
+        process();
+        assertThat(updates).containsExactly(addition, deletion);
+        process();
+        assertThat(updates).containsExactly(deletion);
+        when(mentions.exists("source", "post", "comment", "mentioned")).thenReturn(true);
+        process();
+        assertThat(jobs.started).containsExactly(MentionJob.class, MentionJob.class);
+    }
+
     private <T extends PendingUpdate<?>> T add(T update) {
         injection.processInjection(update);
         updates.add(update);
@@ -256,10 +335,11 @@ class DeletionQueueTest {
     private static class PostingState extends PostingRepository {
 
         private boolean present;
+        private final Set<PostingLocation> locations = new HashSet<>();
 
         @Override
         public boolean exists(String nodeName, String postingId) {
-            return present;
+            return present || locations.contains(new PostingLocation(nodeName, postingId));
         }
 
     }
