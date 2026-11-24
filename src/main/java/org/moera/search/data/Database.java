@@ -3,7 +3,6 @@ package org.moera.search.data;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.util.Map;
 import java.util.function.Supplier;
 import jakarta.inject.Inject;
 
@@ -14,6 +13,7 @@ import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Session;
 import org.neo4j.driver.SessionConfig;
 import org.neo4j.driver.TransactionContext;
+import org.neo4j.driver.Values;
 import org.neo4j.driver.exceptions.Neo4jException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -123,7 +123,7 @@ public class Database {
                 MATCH (v:Version)
                 SET v.version = $version
                 """,
-                Map.of("version", version)
+                Values.parameters("version", version)
             )
         );
     }

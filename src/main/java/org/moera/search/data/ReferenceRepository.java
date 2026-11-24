@@ -1,11 +1,11 @@
 package org.moera.search.data;
 
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
 import org.moera.search.util.PostingLocation;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,7 +30,10 @@ public class ReferenceRepository {
                   <-[:REFERRED_IN]-(:Reference)-[:REFERS]->(target:Posting)-[:SOURCE]->(n:MoeraNode)
             RETURN n.name AS nodeName, target.id AS postingId
             """,
-            Map.of("nodeName", nodeName, "postingId", postingId)
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId
+            )
         ).stream().map(record -> new PostingLocation(
             record.get("nodeName").asString(), record.get("postingId").asString()
         )).collect(Collectors.toSet());
@@ -39,7 +42,7 @@ public class ReferenceRepository {
     public boolean exists(String nodeName, String postingId, String referencedNodeName, String referencedPostingId) {
         return database.tx().run(
             "RETURN EXISTS { " + MATCH_REFERENCE + "} AS exists",
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "referencedNodeName", referencedNodeName,
@@ -56,7 +59,7 @@ public class ReferenceRepository {
             MERGE (source)<-[:REFERRED_IN]-(r:Reference)-[:REFERS]->(target)
                 ON CREATE SET r.createdAt = $createdAt
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "referencedNodeName", referencedNodeName,
@@ -74,7 +77,7 @@ public class ReferenceRepository {
             WHERE r.createdAt <= $receivedAt
             DETACH DELETE r
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "referencedNodeName", referencedNodeName,

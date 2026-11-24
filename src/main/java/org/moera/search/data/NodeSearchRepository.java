@@ -1,7 +1,6 @@
 package org.moera.search.data;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -13,6 +12,7 @@ import org.moera.lib.node.types.SearchNodeInfo;
 import org.moera.search.api.model.RecommendedNodeInfoUtil;
 import org.moera.search.api.model.SearchNodeInfoUtil;
 import org.moera.search.util.Util;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -32,11 +32,6 @@ public class NodeSearchRepository {
     private Database database;
 
     public List<SearchNodeInfo> searchClose(String clientName, String sheriffName, int limit) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("sheriffName", sheriffName);
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (:MoeraNode {name: $clientName})-[c:CLOSE_TO]->(n:MoeraNode)
@@ -50,7 +45,11 @@ public class NodeSearchRepository {
             OPTIONAL MATCH (n)-[a:AVATAR]->(mf:MediaFile)
             RETURN n, distance, a.shape AS shape, mf
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "sheriffName", sheriffName,
+                "limit", limit
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var distance = r.get("distance").asFloat();
@@ -61,11 +60,6 @@ public class NodeSearchRepository {
     }
 
     public int countCloseByNamePrefix(String clientName, String prefix, String sheriffName) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("prefix", prefix.toLowerCase());
-        args.put("sheriffName", sheriffName);
-
         return database.tx().run(
             """
             MATCH (:MoeraNode {name: $clientName})-[:CLOSE_TO]->(n:MoeraNode)
@@ -75,20 +69,17 @@ public class NodeSearchRepository {
             + """
             RETURN count(n) AS total
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "prefix", prefix.toLowerCase(),
+                "sheriffName", sheriffName
+            )
         ).single().get("total").asInt(0);
     }
 
     public List<SearchNodeInfo> searchCloseByNamePrefix(
         String clientName, String prefix, String sheriffName, int offset, int limit
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("prefix", prefix.toLowerCase());
-        args.put("sheriffName", sheriffName);
-        args.put("offset", offset);
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (:MoeraNode {name: $clientName})-[c:CLOSE_TO]->(n:MoeraNode)
@@ -103,7 +94,13 @@ public class NodeSearchRepository {
             OPTIONAL MATCH (n)-[a:AVATAR]->(mf:MediaFile)
             RETURN n, distance, a.shape AS shape, mf
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "prefix", prefix.toLowerCase(),
+                "sheriffName", sheriffName,
+                "offset", offset,
+                "limit", limit
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var distance = r.get("distance").asFloat();
@@ -114,11 +111,6 @@ public class NodeSearchRepository {
     }
 
     public int countCloseByFullNamePrefix(String clientName, String prefix, String sheriffName) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("prefix", prefixRegex(prefix));
-        args.put("sheriffName", sheriffName);
-
         return database.tx().run(
             """
             MATCH (:MoeraNode {name: $clientName})-[:CLOSE_TO]->(n:MoeraNode)
@@ -128,20 +120,17 @@ public class NodeSearchRepository {
             + """
             RETURN count(n) AS total
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "prefix", prefixRegex(prefix),
+                "sheriffName", sheriffName
+            )
         ).single().get("total").asInt(0);
     }
 
     public List<SearchNodeInfo> searchCloseByFullNamePrefix(
         String clientName, String prefix, String sheriffName, int offset, int limit
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("prefix", prefixRegex(prefix));
-        args.put("sheriffName", sheriffName);
-        args.put("offset", offset);
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (:MoeraNode {name: $clientName})-[c:CLOSE_TO]->(n:MoeraNode)
@@ -156,7 +145,13 @@ public class NodeSearchRepository {
             OPTIONAL MATCH (n)-[a:AVATAR]->(mf:MediaFile)
             RETURN n, distance, a.shape AS shape, mf
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "prefix", prefixRegex(prefix),
+                "sheriffName", sheriffName,
+                "offset", offset,
+                "limit", limit
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var distance = r.get("distance").asFloat();
@@ -217,10 +212,6 @@ public class NodeSearchRepository {
     }
 
     public int countByNamePrefix(String prefix, String sheriffName) {
-        var args = new HashMap<String, Object>();
-        args.put("prefix", prefix.toLowerCase());
-        args.put("sheriffName", sheriffName);
-
         return database.tx().run(
             """
             MATCH (n:MoeraNode)
@@ -230,16 +221,14 @@ public class NodeSearchRepository {
             + """
             RETURN count(n) AS total
             """,
-            args
+            Values.parameters(
+                "prefix", prefix.toLowerCase(),
+                "sheriffName", sheriffName
+            )
         ).single().get("total").asInt(0);
     }
 
     public int countBlockedByNamePrefix(String clientName, String prefix, String sheriffName) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("prefix", prefix.toLowerCase());
-        args.put("sheriffName", sheriffName);
-
         return database.tx().run(
             """
             MATCH (n:MoeraNode)
@@ -250,21 +239,17 @@ public class NodeSearchRepository {
                 AND EXISTS((n)<-[:BLOCKS]-(:MoeraNode {name: $clientName}))
             RETURN count(n) AS total
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "prefix", prefix.toLowerCase(),
+                "sheriffName", sheriffName
+            )
         ).single().get("total").asInt(0);
     }
 
     public List<SearchNodeInfo> searchByNamePrefix(
         String clientName, String prefix, String sheriffName, int offset, int limit, boolean blocked
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("prefix", prefix.toLowerCase());
-        args.put("sheriffName", sheriffName);
-        args.put("offset", offset);
-        args.put("limit", limit);
-        args.put("blocked", blocked);
-
         return database.tx().run(
             """
             MATCH (n:MoeraNode)
@@ -284,7 +269,14 @@ public class NodeSearchRepository {
             OPTIONAL MATCH (n)-[a:AVATAR]->(mf:MediaFile)
             RETURN n, a.shape AS shape, mf
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "prefix", prefix.toLowerCase(),
+                "sheriffName", sheriffName,
+                "offset", offset,
+                "limit", limit,
+                "blocked", blocked
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var avatarShape = r.get("shape").asString(null);
@@ -299,10 +291,6 @@ public class NodeSearchRepository {
     }
 
     public int countByFullNamePrefix(String prefix, String sheriffName) {
-        var args = new HashMap<String, Object>();
-        args.put("query", fullNameQuery(prefix));
-        args.put("sheriffName", sheriffName);
-
         return database.tx().run(
             """
             CALL db.index.fulltext.queryNodes("moera_node_full_name", $query) YIELD node AS n, score
@@ -312,16 +300,14 @@ public class NodeSearchRepository {
             + """
             RETURN count(n) AS total
             """,
-            args
+            Values.parameters(
+                "query", fullNameQuery(prefix),
+                "sheriffName", sheriffName
+            )
         ).single().get("total").asInt(0);
     }
 
     public int countBlockedByFullNamePrefix(String clientName, String prefix, String sheriffName) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("query", fullNameQuery(prefix));
-        args.put("sheriffName", sheriffName);
-
         return database.tx().run(
             """
             CALL db.index.fulltext.queryNodes("moera_node_full_name", $query) YIELD node AS n, score
@@ -332,21 +318,17 @@ public class NodeSearchRepository {
                 AND EXISTS((n)<-[:BLOCKS]-(:MoeraNode {name: $clientName}))
             RETURN count(n) AS total
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "query", fullNameQuery(prefix),
+                "sheriffName", sheriffName
+            )
         ).single().get("total").asInt(0);
     }
 
     public List<SearchNodeInfo> searchByFullNamePrefix(
         String clientName, String prefix, String sheriffName, int offset, int limit, boolean blocked
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("query", fullNameQuery(prefix));
-        args.put("sheriffName", sheriffName);
-        args.put("offset", offset);
-        args.put("limit", limit);
-        args.put("blocked", blocked);
-
         return database.tx().run(
             """
             CALL db.index.fulltext.queryNodes("moera_node_full_name", $query) YIELD node AS n, score
@@ -365,7 +347,14 @@ public class NodeSearchRepository {
             OPTIONAL MATCH (n)-[a:AVATAR]->(mf:MediaFile)
             RETURN n, a.shape AS shape, mf
             """,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "query", fullNameQuery(prefix),
+                "sheriffName", sheriffName,
+                "offset", offset,
+                "limit", limit,
+                "blocked", blocked
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var avatarShape = r.get("shape").asString(null);
@@ -375,10 +364,6 @@ public class NodeSearchRepository {
     }
 
     public List<SearchNodeInfo> searchDefault(String sheriffName, int limit) {
-        var args = new HashMap<String, Object>();
-        args.put("sheriffName", sheriffName);
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (n:MoeraNode)
@@ -394,7 +379,10 @@ public class NodeSearchRepository {
                 a.shape AS shape,
                 mf
             """,
-            args
+            Values.parameters(
+                "sheriffName", sheriffName,
+                "limit", limit
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var avatarShape = r.get("shape").asString(null);
@@ -404,10 +392,6 @@ public class NodeSearchRepository {
     }
 
     public List<RecommendedNodeInfo> searchActive(String sheriffName, int limit) {
-        var args = new HashMap<String, Object>();
-        args.put("sheriffName", sheriffName);
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (n:MoeraNode)
@@ -425,7 +409,10 @@ public class NodeSearchRepository {
                 COUNT {(n)<-[:SUBSCRIBED {feedName: "timeline"}]-(s:MoeraNode)} AS subscribers,
                 COUNT {(n)<-[:PUBLISHED_IN]-(pb:Publication {feedName: "timeline"})} AS postings
             """,
-            args
+            Values.parameters(
+                "sheriffName", sheriffName,
+                "limit", limit
+            )
         ).stream().map(r -> {
             var node = r.get("n").asNode();
             var avatarShape = r.get("shape").asString(null);

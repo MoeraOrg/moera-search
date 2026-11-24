@@ -1,10 +1,10 @@
 package org.moera.search.data;
 
 import java.util.List;
-import java.util.Map;
 import jakarta.inject.Inject;
 
 import org.moera.search.util.PostingLocation;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,7 +20,7 @@ public class UpgradeRepository {
             LIMIT $limit
             RETURN n.name AS nodeName, p.id AS postingId
             """,
-            Map.of("limit", limit)
+            Values.parameters("limit", limit)
         ).list(r -> new PostingLocation(r.get("nodeName").asString(), r.get("postingId").asString()));
     }
 
@@ -30,7 +30,7 @@ public class UpgradeRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[rs:RESCAN]-(:Upgrade)
             DELETE rs
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -47,7 +47,7 @@ public class UpgradeRepository {
             LIMIT $limit
             RETURN n.name AS nodeName, p.id AS postingId, c.id AS commentId
             """,
-            Map.of("limit", limit)
+            Values.parameters("limit", limit)
         ).list(r ->
             new CommentLocation(
                 r.get("nodeName").asString(), r.get("postingId").asString(), r.get("commentId").asString()
@@ -62,7 +62,7 @@ public class UpgradeRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})<-[rs:RESCAN]-(:Upgrade)
             DELETE rs
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId

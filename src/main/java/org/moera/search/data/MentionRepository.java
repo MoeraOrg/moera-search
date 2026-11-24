@@ -36,7 +36,11 @@ public class MentionRepository {
             MATCH (e)<-[:MENTIONED_IN]-(:Mention)-[:MENTIONS]->(n:MoeraNode)
             RETURN n.name AS name
             """,
-            Values.parameters("nodeName", nodeName, "postingId", postingId, "commentId", commentId)
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId
+            )
         ).stream().map(record -> record.get("name").asString()).collect(Collectors.toSet());
     }
 
@@ -44,7 +48,10 @@ public class MentionRepository {
         return database.tx().run(
             "RETURN EXISTS { " + matchMention(commentId) + "} AS exists",
             Values.parameters(
-                "nodeName", nodeName, "postingId", postingId, "commentId", commentId, "mentionedName", mentionedName
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "mentionedName", mentionedName
             )
         ).single().get("exists").asBoolean();
     }

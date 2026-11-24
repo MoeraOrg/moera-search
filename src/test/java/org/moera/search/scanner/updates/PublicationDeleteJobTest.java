@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -21,6 +19,7 @@ import org.moera.search.scanner.ingest.FavorIngest;
 import org.moera.search.scanner.ingest.PostingIngest;
 import org.neo4j.driver.Result;
 import org.neo4j.driver.TransactionContext;
+import org.neo4j.driver.Value;
 import org.neo4j.driver.Values;
 import org.neo4j.driver.internal.InternalRecord;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -98,11 +97,12 @@ class PublicationDeleteJobTest {
     }
 
     private void assertDeletionScope(String storyId) {
-        var expected = new HashMap<String, Object>();
-        expected.put("nodeName", "source");
-        expected.put("postingId", "posting-id");
-        expected.put("publisherName", "publisher");
-        expected.put("storyId", storyId);
+        var expected = Values.parameters(
+            "nodeName", "source",
+            "postingId", "posting-id",
+            "publisherName", "publisher",
+            "storyId", storyId
+        );
         assertThat(database.queries).hasSize(4);
         assertThat(database.queries.get(0).cypher()).contains("DETACH DELETE f");
         assertThat(database.queries.get(1).cypher()).contains("DETACH DELETE pb");
@@ -122,7 +122,7 @@ class PublicationDeleteJobTest {
         assertThat(index.news).isEmpty();
     }
 
-    private record CypherQuery(String cypher, Map<?, ?> parameters) {
+    private record CypherQuery(String cypher, Value parameters) {
     }
 
     private static class RecordingDatabase extends Database {
@@ -153,14 +153,14 @@ class PublicationDeleteJobTest {
                     if (!method.getName().equals("run")) {
                         throw new UnsupportedOperationException(method.getName());
                     }
-                    var parameters = new HashMap<>((Map<?, ?>) args[1]);
+                    var parameters = (Value) args[1];
                     queries.add(new CypherQuery((String) args[0], parameters));
                     return result(parameters);
                 }
             );
         }
 
-        private Result result(Map<?, ?> parameters) {
+        private Result result(Value parameters) {
             return (Result) Proxy.newProxyInstance(
                 Result.class.getClassLoader(),
                 new Class<?>[]{Result.class},
@@ -168,7 +168,7 @@ class PublicationDeleteJobTest {
                     if (!method.getName().equals("stream")) {
                         throw new UnsupportedOperationException(method.getName());
                     }
-                    return "timeline".equals(parameters.get("feedName"))
+                    return "timeline".equals(parameters.get("feedName").asString(null))
                         ? Stream.of(new InternalRecord(List.of("name"), List.of(Values.value("remaining-publisher"))))
                         : Stream.empty();
                 }

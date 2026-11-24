@@ -1,8 +1,8 @@
 package org.moera.search.data;
 
-import java.util.Map;
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -17,7 +17,7 @@ public class CacheMediaDigestRepository {
             OPTIONAL MATCH (ch:CacheMediaDigest {nodeName: $nodeName, mediaId: $mediaId})
             RETURN ch.digest AS digest
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "mediaId", mediaId
             )
@@ -31,7 +31,7 @@ public class CacheMediaDigestRepository {
                 ON CREATE
                     SET ch.digest = $digest
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "mediaId", mediaId,
                 "digest", digest

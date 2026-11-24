@@ -3,14 +3,13 @@ package org.moera.search.data;
 import java.lang.reflect.InvocationTargetException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.neo4j.driver.types.Node;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,14 +32,9 @@ public class PendingUpdateRepository {
     private AutowireCapableBeanFactory autowireCapableBeanFactory;
 
     public void create(PendingUpdate<?> update) {
-        var args = new HashMap<String, Object>();
-        args.put("id", update.getId().toString());
-        args.put("type", update.getClass().getCanonicalName());
-        args.put(
-            "jobParameters",
-            update.getJobParameters() != null ? objectMapper.writeValueAsString(update.getJobParameters()) : null
-        );
-        args.put("createdAt", update.getCreatedAt().toEpochMilli());
+        String jobParameters = update.getJobParameters() != null
+            ? objectMapper.writeValueAsString(update.getJobParameters())
+            : null;
 
         database.tx().run(
             """
@@ -51,7 +45,12 @@ public class PendingUpdateRepository {
                 createdAt: $createdAt
             })
             """,
-            args
+            Values.parameters(
+                "id", update.getId().toString(),
+                "type", update.getClass().getCanonicalName(),
+                "jobParameters", jobParameters,
+                "createdAt", update.getCreatedAt().toEpochMilli()
+            )
         );
     }
 
@@ -61,9 +60,7 @@ public class PendingUpdateRepository {
             MATCH (pu:PendingUpdate {id: $id})
             DETACH DELETE pu
             """,
-            Map.of(
-                "id", id.toString()
-            )
+            Values.parameters("id", id.toString())
         );
     }
 

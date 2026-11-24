@@ -1,12 +1,11 @@
 package org.moera.search.data;
 
-import java.util.HashMap;
-import java.util.Map;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.ReactionInfo;
 import org.moera.lib.node.types.ReactionOperations;
 import org.moera.lib.node.types.principal.Principal;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -16,21 +15,21 @@ public class ReactionRepository {
     private Database database;
 
     public void createReaction(String nodeName, ReactionInfo reaction) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", reaction.getPostingId());
-        if (reaction.getCommentId() != null) {
-            args.put("commentId", reaction.getCommentId());
-        }
-        args.put("ownerName", reaction.getOwnerName());
-        args.put("ownerFullName", reaction.getOwnerFullName());
-        args.put("ownerSourceUri", reaction.getOwnerSourceUri());
-        args.put("negative", reaction.getNegative() != null ? reaction.getNegative() : false);
-        args.put("emoji", reaction.getEmoji());
-        args.put("createdAt", reaction.getCreatedAt());
-        args.put("viewPrincipal", ReactionOperations.getView(reaction.getOperations(), Principal.PUBLIC).getValue());
+        String commentId = reaction.getCommentId();
+        var parameters = Values.parameters(
+            "nodeName", nodeName,
+            "postingId", reaction.getPostingId(),
+            "commentId", commentId,
+            "ownerName", reaction.getOwnerName(),
+            "ownerFullName", reaction.getOwnerFullName(),
+            "ownerSourceUri", reaction.getOwnerSourceUri(),
+            "negative", reaction.getNegative() != null ? reaction.getNegative() : false,
+            "emoji", reaction.getEmoji(),
+            "createdAt", reaction.getCreatedAt(),
+            "viewPrincipal", ReactionOperations.getView(reaction.getOperations(), Principal.PUBLIC).getValue()
+        );
 
-        if (reaction.getCommentId() == null) {
+        if (commentId == null) {
             database.tx().run(
                 """
                 MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId}),
@@ -43,7 +42,7 @@ public class ReactionRepository {
                     r.createdAt = $createdAt,
                     r.viewPrincipal = $viewPrincipal
                 """,
-                args
+                parameters
             );
         } else {
             database.tx().run(
@@ -58,7 +57,7 @@ public class ReactionRepository {
                     r.createdAt = $createdAt,
                     r.viewPrincipal = $viewPrincipal
                 """,
-                args
+                parameters
             );
         }
     }
@@ -70,7 +69,7 @@ public class ReactionRepository {
                   <-[:REACTS_TO]-(r:Reaction)-[:OWNER]->(:MoeraNode {name: $ownerName})
             DETACH DELETE r
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "ownerName", ownerName
@@ -86,7 +85,7 @@ public class ReactionRepository {
                   <-[:REACTS_TO]-(r:Reaction)-[:OWNER]->(:MoeraNode {name: $ownerName})
             DETACH DELETE r
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -101,7 +100,7 @@ public class ReactionRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:REACTS_TO]-(r:Reaction)
             DETACH DELETE r
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -115,7 +114,7 @@ public class ReactionRepository {
                   <-[:UNDER]-(:Comment)<-[:REACTS_TO]-(r:Reaction)
             DETACH DELETE r
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -129,7 +128,7 @@ public class ReactionRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})<-[:REACTS_TO]-(r:Reaction)
             DETACH DELETE r
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -145,7 +144,7 @@ public class ReactionRepository {
                   (mf:MediaFile {id: $mediaFileId})
             CREATE (r)-[:AVATAR {shape: $shape}]->(mf)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "ownerName", ownerName,
@@ -166,7 +165,7 @@ public class ReactionRepository {
                   (mf:MediaFile {id: $mediaFileId})
             CREATE (r)-[:AVATAR {shape: $shape}]->(mf)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -185,7 +184,7 @@ public class ReactionRepository {
                   (r)-[a:AVATAR]->()
             DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "ownerName", ownerName
@@ -202,7 +201,7 @@ public class ReactionRepository {
                   (r)-[a:AVATAR]->()
             DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,

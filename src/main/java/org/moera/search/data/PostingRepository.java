@@ -2,9 +2,7 @@ package org.moera.search.data;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import jakarta.inject.Inject;
 
@@ -15,6 +13,7 @@ import org.moera.lib.node.types.body.Body;
 import org.moera.lib.node.types.principal.Principal;
 import org.moera.search.api.model.AvatarImageUtil;
 import org.moera.search.util.BodyUtil;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 
@@ -61,7 +60,7 @@ public class PostingRepository {
                 MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
             } AS e
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -76,7 +75,7 @@ public class PostingRepository {
                 ON CREATE
                     SET p.classificationVersion = 0
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -90,7 +89,7 @@ public class PostingRepository {
             OPTIONAL MATCH (p)<-[:MENTIONED_IN|REFERRED_IN|REFERS]-(link:Mention|Reference)
             DETACH DELETE link, p
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -104,7 +103,7 @@ public class PostingRepository {
                   (o:MoeraNode {name: $ownerName})
             MERGE (o)<-[:OWNER]-(p)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "ownerName", ownerName
@@ -113,13 +112,6 @@ public class PostingRepository {
     }
 
     public void fillPosting(String nodeName, String postingId, PostingInfo info) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("revisionId", info.getRevisionId());
-        args.put("ownerFullName", info.getOwnerFullName());
-        args.put("ownerSourceUri", info.getOwnerSourceUri());
-        args.put("heading", info.getHeading());
         var bodyPreview = new Body();
         if (info.getBodyPreview() != null && !info.getBodyPreview().getEncoded().equals(Body.EMPTY)) {
             bodyPreview.setText(info.getBodyPreview().getText());
@@ -131,15 +123,7 @@ public class PostingRepository {
             bodyPreview.setText(info.getBody().getText());
             bodyPreview.setSubject(info.getBody().getSubject());
         }
-        args.put("bodyPreview", bodyPreview.getEncoded());
         var counts = BodyUtil.countBodyMedia(info.getBody(), info.getMedia());
-        args.put("imageCount", counts.imageCount());
-        args.put("attachmentCount", counts.attachmentCount());
-        args.put("videoPresent", counts.videoPresent());
-        args.put("createdAt", info.getCreatedAt());
-        args.put("editedAt", info.getEditedAt());
-        args.put("viewPrincipal", PostingOperations.getView(info.getOperations(), Principal.PUBLIC).getValue());
-        args.put("now", Instant.now().toEpochMilli());
 
         database.tx().run(
             """
@@ -161,22 +145,36 @@ public class PostingRepository {
                 p.classifiedAt = null,
                 p.advertising = null
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "revisionId", info.getRevisionId(),
+                "ownerFullName", info.getOwnerFullName(),
+                "ownerSourceUri", info.getOwnerSourceUri(),
+                "heading", info.getHeading(),
+                "bodyPreview", bodyPreview.getEncoded(),
+                "imageCount", counts.imageCount(),
+                "attachmentCount", counts.attachmentCount(),
+                "videoPresent", counts.videoPresent(),
+                "createdAt", info.getCreatedAt(),
+                "editedAt", info.getEditedAt(),
+                "viewPrincipal", PostingOperations.getView(info.getOperations(), Principal.PUBLIC).getValue(),
+                "now", Instant.now().toEpochMilli()
+            )
         );
     }
 
     public void setHeading(String nodeName, String postingId, String heading) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("heading", heading);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.heading = $heading
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "heading", heading
+            )
         );
         resetClassification(nodeName, postingId);
     }
@@ -188,7 +186,7 @@ public class PostingRepository {
                   (mf:MediaFile {id: $mediaFileId})
             CREATE (p)-[:AVATAR {shape: $shape}]->(mf)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "mediaFileId", mediaFileId,
@@ -203,7 +201,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})-[a:AVATAR]->()
             DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -216,7 +214,7 @@ public class PostingRepository {
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             RETURN p.revisionId AS revisionId, p.viewPrincipal AS viewPrincipal
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -234,7 +232,7 @@ public class PostingRepository {
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             RETURN p.documentId AS id
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -247,7 +245,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.documentId = $documentId
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "documentId", documentId
@@ -265,7 +263,7 @@ public class PostingRepository {
                 ELSE p.sheriffMarks + [$sheriffName]
             END
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "nodeName", nodeName,
                 "postingId", postingId
@@ -280,7 +278,7 @@ public class PostingRepository {
             WHERE p.sheriffMarks IS NOT NULL AND $sheriffName IN p.sheriffMarks
             SET p.sheriffMarks = [mark IN p.sheriffMarks WHERE mark <> $sheriffName]
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "nodeName", nodeName,
                 "postingId", postingId
@@ -291,20 +289,19 @@ public class PostingRepository {
     public void addMediaPreview(
         String nodeName, String postingId, String mediaNodeName, String mediaId, String mediaFileId
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("mediaNodeName", Objects.equals(mediaNodeName, nodeName) ? null : mediaNodeName);
-        args.put("mediaId", mediaId);
-        args.put("mediaFileId", mediaFileId);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId}),
                   (mf:MediaFile {id: $mediaFileId})
             CREATE (p)-[:MEDIA_PREVIEW {mediaNodeName: $mediaNodeName, mediaId: $mediaId}]->(mf)
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "mediaNodeName", Objects.equals(mediaNodeName, nodeName) ? null : mediaNodeName,
+                "mediaId", mediaId,
+                "mediaFileId", mediaFileId
+            )
         );
     }
 
@@ -314,7 +311,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})-[mp:MEDIA_PREVIEW]->()
             DELETE mp
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -327,7 +324,7 @@ public class PostingRepository {
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})-[mp:MEDIA_PREVIEW]->()
             RETURN coalesce(mp.mediaNodeName, $nodeName) AS mediaNodeName, mp.mediaId AS mediaId
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -342,20 +339,19 @@ public class PostingRepository {
     public void updateMediaPreviewLocation(
         String nodeName, String postingId, String remoteMediaNodeName, String remoteMediaId, String mediaId
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("remoteMediaNodeName", remoteMediaNodeName);
-        args.put("remoteMediaId", remoteMediaId);
-        args.put("mediaId", mediaId);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})-[mp:MEDIA_PREVIEW]->()
             WHERE mp.mediaNodeName = $remoteMediaNodeName AND mp.mediaId = $remoteMediaId
             SET mp.mediaNodeName = null, mp.mediaId = $mediaId
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "remoteMediaNodeName", remoteMediaNodeName,
+                "remoteMediaId", remoteMediaId,
+                "mediaId", mediaId
+            )
         );
     }
 
@@ -365,7 +361,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.scan = true, p.scannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "now", Instant.now().toEpochMilli()
@@ -379,7 +375,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.scan = false, p.scannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "now", Instant.now().toEpochMilli()
@@ -393,7 +389,7 @@ public class PostingRepository {
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             RETURN p.scanComments IS NOT NULL AS scanned
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -406,7 +402,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.scanComments = true, p.commentsScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "now", Instant.now().toEpochMilli()
@@ -420,7 +416,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.scanComments = false, p.commentsScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "now", Instant.now().toEpochMilli()
@@ -434,7 +430,7 @@ public class PostingRepository {
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             RETURN p.scanReactions IS NOT NULL AS scanned
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -447,7 +443,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.scanReactions = true, p.reactionsScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "now", Instant.now().toEpochMilli()
@@ -461,7 +457,7 @@ public class PostingRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.scanReactions = false, p.reactionsScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "now", Instant.now().toEpochMilli()
@@ -477,7 +473,7 @@ public class PostingRepository {
             LIMIT 3
             RETURN p.createdAt AS createdAt
             """,
-            Map.of("nodeName", nodeName)
+            Values.parameters("nodeName", nodeName)
         ).list();
         return list.size() < 3
             || Instant.ofEpochSecond(list.get(2).get("createdAt").asLong())
@@ -485,11 +481,6 @@ public class PostingRepository {
     }
 
     private List<RecommendedPostingInfo> findPopularByField(String fieldName, String sheriffName, int limit) {
-        var args = new HashMap<String, Object>();
-        args.put("sheriffName", sheriffName);
-        args.put("yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond());
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (p:Posting)-[:SOURCE]->(n:MoeraNode)
@@ -497,7 +488,11 @@ public class PostingRepository {
             WITH p, n
             WHERE p.%1$s IS NOT NULL AND p.%1$s > 0
             """.formatted(fieldName) + RETURN_RECOMMENDATIONS,
-            args
+            Values.parameters(
+                "sheriffName", sheriffName,
+                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "limit", limit
+            )
         ).list(this::buildRecommendedPosting);
     }
 
@@ -510,11 +505,6 @@ public class PostingRepository {
     }
 
     public List<RecommendedPostingInfo> findCommentPopular(String sheriffName, int limit) {
-        var args = new HashMap<String, Object>();
-        args.put("sheriffName", sheriffName);
-        args.put("yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond());
-        args.put("limit", limit);
-
         return database.tx().run(
             """
             MATCH (p:Posting)-[:SOURCE]->(n:MoeraNode)
@@ -522,20 +512,17 @@ public class PostingRepository {
             WITH p, n
             WHERE p.commentPopularity IS NOT NULL AND p.commentPopularity > 0
             """ + RETURN_RECOMMENDATIONS,
-            args
+            Values.parameters(
+                "sheriffName", sheriffName,
+                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "limit", limit
+            )
         ).list(this::buildRecommendedPosting);
     }
 
     public List<RecommendedPostingInfo> findRecommended(
         String clientName, String feedName, String sheriffName, int limit
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("sheriffName", sheriffName);
-        args.put("yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond());
-        args.put("limit", limit);
-        args.put("feedName", feedName);
-
         return database.tx().run(
             """
             MATCH (c:MoeraNode {name: $clientName})
@@ -556,20 +543,19 @@ public class PostingRepository {
             WITH p, n, cn, cp, pb, pr, pc
             WHERE cn IS NULL AND cp IS NULL AND pb IS NULL AND pr IS NULL AND pc IS NULL
             """ + RETURN_RECOMMENDATIONS,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "sheriffName", sheriffName,
+                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "limit", limit,
+                "feedName", feedName
+            )
         ).list(this::buildRecommendedPosting);
     }
 
     public List<RecommendedPostingInfo> findRecommendedByNobody(
         String clientName, String feedName, String sheriffName, int limit
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("clientName", clientName);
-        args.put("sheriffName", sheriffName);
-        args.put("yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond());
-        args.put("limit", limit);
-        args.put("feedName", feedName);
-
         return database.tx().run(
             """
             MATCH (c:MoeraNode {name: $clientName}), (p:Posting)-[:SOURCE]->(n:MoeraNode)
@@ -582,7 +568,13 @@ public class PostingRepository {
             WITH p, n, cn, cp, pb, pr, pc
             WHERE cn IS NULL AND cp IS NULL AND pb IS NULL AND pr IS NULL AND pc IS NULL
             """ + RETURN_RECOMMENDATIONS,
-            args
+            Values.parameters(
+                "clientName", clientName,
+                "sheriffName", sheriffName,
+                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "limit", limit,
+                "feedName", feedName
+            )
         ).list(this::buildRecommendedPosting);
     }
 
@@ -629,7 +621,7 @@ public class PostingRepository {
                   (:Posting {id: $postingId})-[:SOURCE]->(:MoeraNode {name: $nodeName})
             DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "clientName", clientName,
                 "nodeName", nodeName,
                 "postingId", postingId,
@@ -645,7 +637,7 @@ public class PostingRepository {
                   (p:Posting {id: $postingId})-[:SOURCE]->(:MoeraNode {name: $nodeName})
             MERGE (c)-[:WAS_RECOMMENDED {feedName: $feedName}]->(p)
             """,
-            Map.of(
+            Values.parameters(
                 "clientName", clientName,
                 "nodeName", nodeName,
                 "postingId", postingId,
@@ -661,7 +653,7 @@ public class PostingRepository {
                   (p:Posting {id: $postingId})-[:SOURCE]->(:MoeraNode {name: $nodeName})
             MERGE (c)-[:DONT_RECOMMEND {feedName: $feedName}]->(p)
             """,
-            Map.of(
+            Values.parameters(
                 "clientName", clientName,
                 "nodeName", nodeName,
                 "postingId", postingId,
@@ -689,7 +681,7 @@ public class PostingRepository {
             WITH p, sum(rest) AS popularity
             SET p.readPopularity = popularity
             """,
-            Map.of("now", Instant.now().toEpochMilli())
+            Values.parameters("now", Instant.now().toEpochMilli())
         );
     }
 
@@ -714,7 +706,7 @@ public class PostingRepository {
             WITH p, sum(rest) AS popularity, sum(halfRest) AS fad
             SET p.commentPopularity = popularity, p.commentFad = fad
             """,
-            Map.of("now", Instant.now().toEpochMilli())
+            Values.parameters("now", Instant.now().toEpochMilli())
         );
     }
 
@@ -728,7 +720,7 @@ public class PostingRepository {
             )
             SET p.popularity = coalesce(p.readPopularity, 0.0) + coalesce(p.commentPopularity, 0.0)
             """,
-            Map.of("now", Instant.now().toEpochMilli())
+            Values.parameters("now", Instant.now().toEpochMilli())
         );
     }
 
@@ -737,7 +729,7 @@ public class PostingRepository {
             """
             MATCH (n:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             """ + RecommendationOrder.SET,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -751,17 +743,11 @@ public class PostingRepository {
             WHERE f.deadline < $now
             MATCH (p)-[:SOURCE]->(n:MoeraNode)
             """ + RecommendationOrder.SET,
-            Map.of("now", Instant.now().toEpochMilli())
+            Values.parameters("now", Instant.now().toEpochMilli())
         );
     }
 
     public List<PostingForClassification> findUnclassified(int limit, PostingForClassification before) {
-        var args = new HashMap<String, Object>();
-        args.put("limit", limit);
-        args.put("createdBefore", before != null ? before.createdAt() : null);
-        args.put("beforeNodeName", before != null ? before.nodeName() : "");
-        args.put("beforePostingId", before != null ? before.postingId() : "");
-
         return database.tx().run(
             """
             MATCH (p:Posting)-[:SOURCE]->(n:MoeraNode)
@@ -779,7 +765,12 @@ public class PostingRepository {
                 p.revisionId AS revisionId, p.classificationVersion AS classificationVersion,
                 p.createdAt AS createdAt
             """,
-            args
+            Values.parameters(
+                "limit", limit,
+                "createdBefore", before != null ? before.createdAt() : null,
+                "beforeNodeName", before != null ? before.nodeName() : "",
+                "beforePostingId", before != null ? before.postingId() : ""
+            )
         ).list(r -> new PostingForClassification(
             r.get("nodeName").asString(),
             r.get("postingId").asString(),
@@ -802,7 +793,7 @@ public class PostingRepository {
                 AND p.documentId = $documentId AND p.revisionId = $revisionId
             SET p.advertising = $advertising, p.classifiedAt = $classifiedAt
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", posting.nodeName(),
                 "postingId", posting.postingId(),
                 "documentId", posting.documentId(),
@@ -821,7 +812,10 @@ public class PostingRepository {
             SET p.classifiedAt = null, p.advertising = null,
                 p.classificationVersion = coalesce(p.classificationVersion, 0) + 1
             """,
-            Map.of("nodeName", nodeName, "postingId", postingId)
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId
+            )
         );
     }
 

@@ -2,11 +2,11 @@ package org.moera.search.data;
 
 import java.awt.Dimension;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 
 import org.moera.search.media.MimeUtils;
 import org.moera.search.util.Util;
+import org.neo4j.driver.Value;
+import org.neo4j.driver.Values;
 import org.neo4j.driver.types.Node;
 
 public class MediaFile {
@@ -36,18 +36,18 @@ public class MediaFile {
         createdAt = node.get("createdAt").asLong(createdAt);
     }
 
-    public Map<String, Object> asMap() {
-        var map = new HashMap<String, Object>();
-        map.put("id", id);
-        map.put("mimeType", mimeType);
-        map.put("sizeX", sizeX);
-        map.put("sizeY", sizeY);
-        map.put("orientation", orientation);
-        map.put("fileSize", fileSize);
-        map.put("exposed", exposed);
-        map.put("digest", digest);
-        map.put("createdAt", createdAt);
-        return map;
+    public Value asParameters() {
+        return Values.parameters(
+            "id", id,
+            "mimeType", mimeType,
+            "sizeX", sizeX,
+            "sizeY", sizeY,
+            "orientation", orientation,
+            "fileSize", fileSize,
+            "exposed", exposed,
+            "digest", digest,
+            "createdAt", createdAt
+        );
     }
 
     public String getId() {

@@ -1,9 +1,9 @@
 package org.moera.search.data;
 
 import java.time.Instant;
-import java.util.Map;
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -27,7 +27,7 @@ public class NamingServiceRepository {
             MATCH (ns:NamingService)
             SET ns.scanTimestamp = $timestamp, ns.scannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "timestamp", timestamp,
                 "now", Instant.now().toEpochMilli()
             )

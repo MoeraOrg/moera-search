@@ -2,9 +2,9 @@ package org.moera.search.data;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,7 +20,7 @@ public class HashtagRepository {
                 ON CREATE
                     SET h.createdAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -34,7 +34,7 @@ public class HashtagRepository {
             MATCH (h:Hashtag {name: hn}), (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             MERGE (p)-[:MARKED_WITH]->(h)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "hashtags", hashtags
@@ -51,7 +51,7 @@ public class HashtagRepository {
                   <-[:UNDER]-(c:Comment {id: $commentId})
             MERGE (c)-[:MARKED_WITH]->(h)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -66,7 +66,7 @@ public class HashtagRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})-[m:MARKED_WITH]->(:Hashtag)
             DELETE m
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -80,7 +80,7 @@ public class HashtagRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})-[m:MARKED_WITH]->(:Hashtag)
             DELETE m
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId

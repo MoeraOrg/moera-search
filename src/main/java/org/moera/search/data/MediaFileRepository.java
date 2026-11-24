@@ -2,10 +2,10 @@ package org.moera.search.data;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import jakarta.inject.Inject;
 
 import org.moera.search.Workload;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,7 +20,7 @@ public class MediaFileRepository {
             OPTIONAL MATCH (mf:MediaFile {id: $id})
             RETURN mf
             """,
-            Map.of("id", id)
+            Values.parameters("id", id)
         ).single().get("mf");
         return !value.isNull() ? new MediaFile(value.asNode()) : null;
     }
@@ -34,7 +34,7 @@ public class MediaFileRepository {
             LIMIT $limit
             RETURN mf
             """,
-            Map.of(
+            Values.parameters(
                 "offset", offset,
                 "limit", limit
             )
@@ -55,7 +55,7 @@ public class MediaFileRepository {
                 mf.digest=$digest,
                 mf.createdAt=$createdAt
             """,
-            mediaFile.asMap()
+            mediaFile.asParameters()
         );
     }
 
@@ -67,7 +67,7 @@ public class MediaFileRepository {
             DELETE mf
             RETURN mf
             """,
-            Map.of("deadline", Instant.now().minus(Workload.MEDIA_FILES_TTL).toEpochMilli())
+            Values.parameters("deadline", Instant.now().minus(Workload.MEDIA_FILES_TTL).toEpochMilli())
         ).stream().map(r -> new MediaFile(r.get("mf").asNode())).toList();
     }
 

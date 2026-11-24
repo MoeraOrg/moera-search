@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -45,6 +44,7 @@ import org.moera.search.scanner.updates.ReferenceUpdate;
 import org.moera.search.util.PostingLocation;
 import org.neo4j.driver.Result;
 import org.neo4j.driver.TransactionContext;
+import org.neo4j.driver.Value;
 import org.neo4j.driver.Values;
 import org.neo4j.driver.internal.InternalRecord;
 import org.springframework.beans.factory.annotation.AutowiredAnnotationBeanPostProcessor;
@@ -145,8 +145,11 @@ class DeletionQueueTest {
             "(pb:Publication {storyId: $storyId})",
             "-[:PUBLISHED_IN]->(:MoeraNode {name: $publisherName})"
         );
-        assertThat(database.publicationParameters).isEqualTo(Map.of(
-            "nodeName", "source", "postingId", "posting-id", "publisherName", "publisher", "storyId", "story-id"
+        assertThat(database.publicationParameters).isEqualTo(Values.parameters(
+            "nodeName", "source",
+            "postingId", "posting-id",
+            "publisherName", "publisher",
+            "storyId", "story-id"
         ));
     }
 
@@ -388,7 +391,7 @@ class DeletionQueueTest {
 
         private boolean publicationPresent;
         private String publicationQuery;
-        private Map<?, ?> publicationParameters;
+        private Value publicationParameters;
 
         @Override
         public <T> T read(Supplier<T> callback) {
@@ -409,7 +412,7 @@ class DeletionQueueTest {
                         throw new UnsupportedOperationException(method.getName());
                     }
                     publicationQuery = (String) args[0];
-                    publicationParameters = (Map<?, ?>) args[1];
+                    publicationParameters = (Value) args[1];
                     return Proxy.newProxyInstance(
                         Result.class.getClassLoader(), new Class<?>[]{Result.class},
                         (resultProxy, resultMethod, resultArgs) -> {

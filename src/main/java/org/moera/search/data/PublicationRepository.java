@@ -1,11 +1,10 @@
 package org.moera.search.data;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,7 +22,7 @@ public class PublicationRepository {
                       -[:PUBLISHED_IN]->(:MoeraNode {name: $publisherName})
             } AS exists
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "publisherName", publisherName,
@@ -43,7 +42,7 @@ public class PublicationRepository {
                 ON CREATE
                     SET pb.publishedAt = $publishedAt
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "publisherName", publisherName,
@@ -55,11 +54,6 @@ public class PublicationRepository {
     }
 
     public void deletePublications(String nodeName, String postingId, String publisherName, String storyId) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("publisherName", publisherName);
-        args.put("storyId", storyId);
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -67,7 +61,12 @@ public class PublicationRepository {
             WHERE $storyId IS NULL OR pb.storyId = $storyId
             DETACH DELETE pb
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "publisherName", publisherName,
+                "storyId", storyId
+            )
         );
     }
 
@@ -77,7 +76,7 @@ public class PublicationRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:CONTAINS]-(pb:Publication)
             DETACH DELETE pb
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -91,7 +90,7 @@ public class PublicationRepository {
                   <-[:CONTAINS]-(:Publication {feedName: $feedName})-[:PUBLISHED_IN]->(n:MoeraNode)
             RETURN n.name AS name
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "feedName", feedName

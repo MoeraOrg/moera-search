@@ -1,9 +1,7 @@
 package org.moera.search.data;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.SearchEntryInfo;
@@ -16,6 +14,7 @@ import org.moera.search.api.Feed;
 import org.moera.search.api.model.AvatarImageUtil;
 import org.moera.search.api.model.PublicMediaFileInfoUtil;
 import org.moera.search.util.MomentFinder;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -45,9 +44,7 @@ public class EntryRepository {
                 MATCH (e:Entry {moment: $moment})
             } AS e
             """,
-            Map.of(
-                "moment", moment
-            )
+            Values.parameters("moment", moment)
         ).single().get("e").asBoolean();
     }
 
@@ -58,7 +55,7 @@ public class EntryRepository {
             MATCH (e:Entry {documentId: $documentId})
             SET e.moment = $moment
             """,
-            Map.of(
+            Values.parameters(
                 "documentId", documentId,
                 "moment", moment
             )
@@ -81,16 +78,9 @@ public class EntryRepository {
         int limit
     ) {
         var query = new StringBuilder();
-        var args = new HashMap<String, Object>();
 
-        String hashtagMatch;
-        if (hashtags.size() == 1) {
-            hashtagMatch = "{name: $hashtag}";
-            args.put("hashtag", hashtags.get(0));
-        } else {
-            hashtagMatch = "WHERE h.name IN $hashtags";
-            args.put("hashtags", hashtags);
-        }
+        boolean singleHashtag = hashtags.size() == 1;
+        String hashtagMatch = singleHashtag ? "{name: $hashtag}" : "WHERE h.name IN $hashtags";
         query.append("MATCH (h:Hashtag %s)<-[:MARKED_WITH]-".formatted(hashtagMatch));
         query.append(
             switch (entryType) {
@@ -102,10 +92,8 @@ public class EntryRepository {
         query.append("-[:SOURCE]->(n:MoeraNode), (e)-[:OWNER]->(o:MoeraNode)\n");
         if (after != null) {
             query.append("WHERE e.moment IS NOT NULL AND e.moment > $after");
-            args.put("after", after);
         } else if (before != null) {
             query.append("WHERE e.moment IS NOT NULL AND e.moment <= $before");
-            args.put("before", before);
         }
         if (publisherName != null) {
             var publication =
@@ -120,20 +108,15 @@ public class EntryRepository {
                     case COMMENT -> " AND EXISTS((p)" + publication + ")";
                 }
             );
-            args.put("feedName", inNewsfeed ? Feed.NEWS : Feed.TIMELINE);
-            args.put("publisherName", publisherName);
         }
         if (minImageCount != null) {
             query.append(" AND e.imageCount >= $minImageCount");
-            args.put("minImageCount", minImageCount);
         }
         if (maxImageCount != null) {
             query.append(" AND e.imageCount <= $maxImageCount");
-            args.put("maxImageCount", maxImageCount);
         }
         if (videoPresent != null) {
             query.append(" AND e.videoPresent = $videoPresent");
-            args.put("videoPresent", videoPresent);
         }
         if (attachmentPresent != null) {
             if (attachmentPresent) {
@@ -153,7 +136,6 @@ public class EntryRepository {
             } else if (entryType == SearchEntryType.COMMENT) {
                 query.append(" AND (p.sheriffMarks IS NULL OR NOT ($sheriffName IN p.sheriffMarks))");
             }
-            args.put("sheriffName", sheriffName);
         }
         if (!signedIn) {
             query.append(" AND (e.viewPrincipal IS NULL OR e.viewPrincipal = 'public')");
@@ -176,7 +158,6 @@ public class EntryRepository {
             query.append("ORDER BY e.moment DESC\n");
         }
         query.append("LIMIT $limit\n");
-        args.put("limit", limit);
         query.append(EARLIEST_PUBLICATION_QUERY);
         query.append(
             """
@@ -223,7 +204,22 @@ public class EntryRepository {
             """
         );
 
-        return database.tx().run(query.toString(), args).list(this::buildSearchResult);
+        return database.tx().run(
+            query.toString(),
+            Values.parameters(
+                "hashtag", singleHashtag ? hashtags.getFirst() : null,
+                "hashtags", hashtags,
+                "after", after,
+                "before", before,
+                "feedName", inNewsfeed ? Feed.NEWS : Feed.TIMELINE,
+                "publisherName", publisherName,
+                "minImageCount", minImageCount,
+                "maxImageCount", maxImageCount,
+                "videoPresent", videoPresent,
+                "sheriffName", sheriffName,
+                "limit", limit
+            )
+        ).list(this::buildSearchResult);
     }
 
     public List<SearchEntryInfo> findDocuments(
@@ -234,10 +230,8 @@ public class EntryRepository {
         }
 
         var query = new StringBuilder();
-        var args = new HashMap<String, Object>();
 
         query.append("UNWIND $ids AS id\n");
-        args.put("ids", documentIds);
         query.append("MATCH ");
         query.append(
             switch (entryType) {
@@ -259,7 +253,6 @@ public class EntryRepository {
                 query.append(" AND (p.sheriffMarks IS NULL OR NOT ($sheriffName IN p.sheriffMarks))");
             }
             query.append('\n');
-            args.put("sheriffName", sheriffName);
         }
         query.append("OPTIONAL MATCH (o)-[a:AVATAR]->(mf:MediaFile)\n");
         query.append("OPTIONAL MATCH (e)-[md:MEDIA_PREVIEW]->(mp:MediaFile)\n");
@@ -318,7 +311,13 @@ public class EntryRepository {
             """
         );
 
-        return database.tx().run(query.toString(), args).list(this::buildSearchResult);
+        return database.tx().run(
+            query.toString(),
+            Values.parameters(
+                "ids", documentIds,
+                "sheriffName", sheriffName
+            )
+        ).list(this::buildSearchResult);
     }
 
     /*

@@ -1,13 +1,12 @@
 package org.moera.search.data;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.MediaAttachment;
 import org.moera.search.util.MediaAttachmentUtil;
 import org.moera.search.util.MediaTextUtil;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 
@@ -23,7 +22,7 @@ public class AttachmentRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:ATTACHED]-(a:Attachment)
             DETACH DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -37,7 +36,7 @@ public class AttachmentRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})<-[:ATTACHED]-(a:Attachment)
             DETACH DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -46,17 +45,6 @@ public class AttachmentRepository {
     }
 
     public void attach(String nodeName, String postingId, MediaAttachment attachment) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("mediaNodeName", MediaAttachmentUtil.nodeName(attachment));
-        args.put("mediaId", MediaAttachmentUtil.mediaId(attachment));
-        args.put("mimeType", MediaAttachmentUtil.mimeType(attachment));
-        args.put("size", MediaAttachmentUtil.size(attachment));
-        args.put("attachment", MediaAttachmentUtil.attachment(attachment));
-        args.put("title", MediaAttachmentUtil.title(attachment));
-        args.put("textContent", MediaAttachmentUtil.textContent(attachment));
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
@@ -72,23 +60,21 @@ public class AttachmentRepository {
                        textContent: $textContent
                    })
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "mediaNodeName", MediaAttachmentUtil.nodeName(attachment),
+                "mediaId", MediaAttachmentUtil.mediaId(attachment),
+                "mimeType", MediaAttachmentUtil.mimeType(attachment),
+                "size", MediaAttachmentUtil.size(attachment),
+                "attachment", MediaAttachmentUtil.attachment(attachment),
+                "title", MediaAttachmentUtil.title(attachment),
+                "textContent", MediaAttachmentUtil.textContent(attachment)
+            )
         );
     }
 
     public void attach(String nodeName, String postingId, String commentId, MediaAttachment attachment) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("mediaNodeName", MediaAttachmentUtil.nodeName(attachment));
-        args.put("mediaId", MediaAttachmentUtil.mediaId(attachment));
-        args.put("mimeType", MediaAttachmentUtil.mimeType(attachment));
-        args.put("size", MediaAttachmentUtil.size(attachment));
-        args.put("attachment", MediaAttachmentUtil.attachment(attachment));
-        args.put("title", MediaAttachmentUtil.title(attachment));
-        args.put("textContent", MediaAttachmentUtil.textContent(attachment));
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -105,27 +91,37 @@ public class AttachmentRepository {
                        textContent: $textContent
                    })
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "mediaNodeName", MediaAttachmentUtil.nodeName(attachment),
+                "mediaId", MediaAttachmentUtil.mediaId(attachment),
+                "mimeType", MediaAttachmentUtil.mimeType(attachment),
+                "size", MediaAttachmentUtil.size(attachment),
+                "attachment", MediaAttachmentUtil.attachment(attachment),
+                "title", MediaAttachmentUtil.title(attachment),
+                "textContent", MediaAttachmentUtil.textContent(attachment)
+            )
         );
     }
 
     public void updateMediaLocation(
         String nodeName, String postingId, String remoteMediaNodeName, String remoteMediaId, String mediaId
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("remoteMediaNodeName", remoteMediaNodeName);
-        args.put("remoteMediaId", remoteMediaId);
-        args.put("mediaId", mediaId);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:ATTACHED]-(a:Attachment)
             WHERE a.mediaNodeName = $remoteMediaNodeName AND a.mediaId = $remoteMediaId
             SET a.mediaNodeName = null, a.mediaId = $mediaId
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "remoteMediaNodeName", remoteMediaNodeName,
+                "remoteMediaId", remoteMediaId,
+                "mediaId", mediaId
+            )
         );
     }
 
@@ -133,14 +129,6 @@ public class AttachmentRepository {
         String nodeName, String postingId, String commentId, String remoteMediaNodeName, String remoteMediaId,
         String mediaId
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("remoteMediaNodeName", remoteMediaNodeName);
-        args.put("remoteMediaId", remoteMediaId);
-        args.put("mediaId", mediaId);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -148,23 +136,20 @@ public class AttachmentRepository {
             WHERE a.mediaNodeName = $remoteMediaNodeName AND a.mediaId = $remoteMediaId
             SET a.mediaNodeName = null, a.mediaId = $mediaId
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "remoteMediaNodeName", remoteMediaNodeName,
+                "remoteMediaId", remoteMediaId,
+                "mediaId", mediaId
+            )
         );
     }
 
     public void updateMediaText(
         String nodeName, String postingId, String mediaNodeName, String mediaId, String title, String textContent
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("mediaNodeName", mediaNodeName);
-        args.put("mediaId", mediaId);
-        args.put("title", title);
-        args.put("textContent", textContent);
-        args.put("titleChanged", title != null);
-        args.put("textContentChanged", textContent != null);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -174,7 +159,16 @@ public class AttachmentRepository {
             SET a.title = CASE WHEN $titleChanged THEN $title ELSE a.title END,
                 a.textContent = CASE WHEN $textContentChanged THEN $textContent ELSE a.textContent END
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "mediaNodeName", mediaNodeName,
+                "mediaId", mediaId,
+                "title", title,
+                "textContent", textContent,
+                "titleChanged", title != null,
+                "textContentChanged", textContent != null
+            )
         );
     }
 
@@ -182,17 +176,6 @@ public class AttachmentRepository {
         String nodeName, String postingId, String commentId, String mediaNodeName, String mediaId, String title,
         String textContent
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("mediaNodeName", mediaNodeName);
-        args.put("mediaId", mediaId);
-        args.put("title", title);
-        args.put("textContent", textContent);
-        args.put("titleChanged", title != null);
-        args.put("textContentChanged", textContent != null);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -202,7 +185,17 @@ public class AttachmentRepository {
             SET a.title = CASE WHEN $titleChanged THEN $title ELSE a.title END,
                 a.textContent = CASE WHEN $textContentChanged THEN $textContent ELSE a.textContent END
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "mediaNodeName", mediaNodeName,
+                "mediaId", mediaId,
+                "title", title,
+                "textContent", textContent,
+                "titleChanged", title != null,
+                "textContentChanged", textContent != null
+            )
         );
     }
 
@@ -212,7 +205,7 @@ public class AttachmentRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:ATTACHED]-(a:Attachment)
             RETURN a.title AS title, a.textContent AS textContent
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -233,7 +226,7 @@ public class AttachmentRepository {
                       <-[:UNDER]-(:Comment {id: $commentId})<-[:ATTACHED]-(a:Attachment)
                 RETURN a.title AS title, a.textContent AS textContent
                 """,
-                Map.of(
+                Values.parameters(
                     "nodeName", nodeName,
                     "postingId", postingId,
                     "commentId", commentId

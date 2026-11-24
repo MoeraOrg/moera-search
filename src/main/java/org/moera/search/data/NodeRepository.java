@@ -3,15 +3,14 @@ package org.moera.search.data;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.BlockedOperation;
 import org.moera.lib.node.types.WhoAmI;
 import org.moera.search.Workload;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -29,7 +28,7 @@ public class NodeRepository {
                 MATCH (:MoeraNode {name: $name})
             } AS exists
             """,
-            Map.of("name", name)
+            Values.parameters("name", name)
         ).single().get("exists").asBoolean();
     }
 
@@ -38,17 +37,11 @@ public class NodeRepository {
             """
             MERGE (n:MoeraNode {name: $name})
             """,
-            Map.of("name", name)
+            Values.parameters("name", name)
         );
     }
 
     public void updateName(String name, WhoAmI whoAmI) {
-        var args = new HashMap<String, Object>();
-        args.put("name", name);
-        args.put("fullName", whoAmI.getFullName());
-        args.put("sourceUri", whoAmI.getSourceUri());
-        args.put("title", whoAmI.getTitle());
-
         database.tx().run(
             """
             MATCH (n:MoeraNode {name: $name})
@@ -56,7 +49,12 @@ public class NodeRepository {
             WITH n
             MATCH (n)<-[:SOURCE]-(p:Posting)
             """ + RecommendationOrder.SET,
-            args
+            Values.parameters(
+                "name", name,
+                "fullName", whoAmI.getFullName(),
+                "sourceUri", whoAmI.getSourceUri(),
+                "title", whoAmI.getTitle()
+            )
         );
     }
 
@@ -66,7 +64,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanProfile = null
             """,
-            Map.of("name", name)
+            Values.parameters("name", name)
         );
     }
 
@@ -76,7 +74,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name}), (mf:MediaFile {id: $mediaFileId})
             CREATE (n)-[:AVATAR {shape: $shape}]->(mf)
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "mediaFileId", mediaFileId,
                 "shape", shape
@@ -90,7 +88,7 @@ public class NodeRepository {
             MATCH (:MoeraNode {name: $name})-[a:AVATAR]->()
             DELETE a
             """,
-            Map.of("name", name)
+            Values.parameters("name", name)
         );
     }
 
@@ -102,7 +100,7 @@ public class NodeRepository {
             LIMIT $limit
             RETURN n.name AS name
             """,
-            Map.of("limit", limit)
+            Values.parameters("limit", limit)
         ).list(r -> r.get("name").asString());
     }
 
@@ -112,7 +110,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name}), (j:Job {id: $jobId})
             MERGE (n)<-[:SCANS]-(j)
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "jobId", jobId.toString()
             )
@@ -125,7 +123,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanProfile = true, n.profileScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -138,7 +136,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanProfile = false, n.profileScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -151,7 +149,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.subscriberId = $subscriberId
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "subscriberId", subscriberId
             )
@@ -164,7 +162,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanPeople = true, n.peopleScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -177,7 +175,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanPeople = false, n.peopleScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -190,7 +188,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name}), (p:MoeraNode {name: $peerName})
             MERGE (n)-[:FRIEND]->(p)
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName
             )
@@ -203,7 +201,7 @@ public class NodeRepository {
             MATCH (:MoeraNode {name: $name})-[f:FRIEND]->(:MoeraNode {name: $peerName})
             DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName
             )
@@ -216,7 +214,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name}), (p:MoeraNode {name: $peerName})
             MERGE (n)-[:SUBSCRIBED {feedName: $feedName}]->(p)
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName,
                 "feedName", feedName
@@ -230,7 +228,7 @@ public class NodeRepository {
             MATCH (:MoeraNode {name: $name})-[s:SUBSCRIBED {feedName: $feedName}]->(:MoeraNode {name: $peerName})
             DELETE s
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName,
                 "feedName", feedName
@@ -244,7 +242,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name}), (p:MoeraNode {name: $peerName})
             MERGE (n)-[:BLOCKS {blockedOperation: $blockedOperation}]->(p)
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName,
                 "blockedOperation", blockedOperation.getValue()
@@ -260,7 +258,7 @@ public class NodeRepository {
                   (:MoeraNode {name: $peerName})
             DELETE b
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName,
                 "blockedOperation", blockedOperation.getValue()
@@ -277,7 +275,7 @@ public class NodeRepository {
             LIMIT $limit
             RETURN n.name AS name
             """,
-            Map.of(
+            Values.parameters(
                 "deadline", Instant.now().minus(Workload.CLOSE_TO_UPDATE_PERIOD).toEpochMilli(),
                 "limit", limit
             )
@@ -290,7 +288,7 @@ public class NodeRepository {
             MERGE (n:MoeraNode {name: $name})
             SET n.closeToUpdatedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -310,9 +308,7 @@ public class NodeRepository {
                 ON CREATE
                     SET c.distance = 2.0, c.updatedAt = 0
             """,
-            Map.of(
-                "name", name
-            )
+            Values.parameters("name", name)
         );
     }
 
@@ -332,7 +328,7 @@ public class NodeRepository {
                     RETURN f
                 } AS favors
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "before", Instant.now().minus(Workload.CLOSE_TO_UPDATE_PERIOD).toEpochMilli(),
                 "limit", limit,
@@ -355,7 +351,7 @@ public class NodeRepository {
             MATCH (:MoeraNode {name: $name})-[c:CLOSE_TO]->(:MoeraNode {name: $peerName})
             SET c.distance = $distance, c.updatedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName,
                 "distance", distance,
@@ -370,7 +366,7 @@ public class NodeRepository {
             MATCH (:MoeraNode {name: $name})-[c:CLOSE_TO]->(:MoeraNode {name: $peerName})
             DELETE c
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName
             )
@@ -386,7 +382,7 @@ public class NodeRepository {
             LIMIT $limit
             RETURN n.name AS name
             """,
-            Map.of(
+            Values.parameters(
                 "deadline", Instant.now().minus(Workload.CLOSE_TO_CLEANUP_PERIOD).toEpochMilli(),
                 "limit", limit
             )
@@ -399,7 +395,7 @@ public class NodeRepository {
             MERGE (n:MoeraNode {name: $name})
             SET n.closeToCleanedUpAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -415,7 +411,7 @@ public class NodeRepository {
             }
             DELETE c
             """,
-            Map.of("name", name)
+            Values.parameters("name", name)
         );
     }
 
@@ -425,9 +421,7 @@ public class NodeRepository {
             OPTIONAL MATCH (n:MoeraNode {name: $name})
             RETURN n.scanTimeline IS NOT NULL AS scan
             """,
-            Map.of(
-                "name", name
-            )
+            Values.parameters("name", name)
         ).single().get("scan").asBoolean();
     }
 
@@ -437,7 +431,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanTimeline = true, n.timelineScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -450,7 +444,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanTimeline = false, n.timelineScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -463,9 +457,7 @@ public class NodeRepository {
             OPTIONAL MATCH (n:MoeraNode {name: $name})
             RETURN n.scanSheriff IS NOT NULL AS scan
             """,
-            Map.of(
-                "name", name
-            )
+            Values.parameters("name", name)
         ).single().get("scan").asBoolean();
     }
 
@@ -475,9 +467,7 @@ public class NodeRepository {
             OPTIONAL MATCH (n:MoeraNode {name: $name})
             RETURN n.scanSheriff IS NOT NULL AND n.scanSheriff = true AS scan
             """,
-            Map.of(
-                "name", name
-            )
+            Values.parameters("name", name)
         ).single().get("scan").asBoolean();
     }
 
@@ -487,7 +477,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanSheriff = true, n.sheriffScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -500,7 +490,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})
             SET n.scanSheriff = false, n.sheriffScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "now", Instant.now().toEpochMilli()
             )
@@ -517,7 +507,7 @@ public class NodeRepository {
                 ELSE n.sheriffMarks + [$sheriffName]
             END
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "name", name
             )
@@ -531,7 +521,7 @@ public class NodeRepository {
             WHERE n.sheriffMarks IS NOT NULL AND $sheriffName IN n.sheriffMarks
             SET n.sheriffMarks = [mark IN n.sheriffMarks WHERE mark <> $sheriffName]
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "name", name
             )
@@ -548,7 +538,7 @@ public class NodeRepository {
                 ELSE n.ownerSheriffMarks + [$sheriffName]
             END
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "name", name
             )
@@ -562,7 +552,7 @@ public class NodeRepository {
             WHERE n.ownerSheriffMarks IS NOT NULL AND $sheriffName IN n.ownerSheriffMarks
             SET n.ownerSheriffMarks = [mark IN n.ownerSheriffMarks WHERE mark <> $sheriffName]
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "name", name
             )
@@ -575,7 +565,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name}), (p:MoeraNode {name: $peerName})
             MERGE (n)-[:DONT_RECOMMEND]->(p)
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName
             )
@@ -588,7 +578,7 @@ public class NodeRepository {
             MATCH (n:MoeraNode {name: $name})-[d:DONT_RECOMMEND]->(p:MoeraNode {name: $peerName})
             DELETE d
             """,
-            Map.of(
+            Values.parameters(
                 "name", name,
                 "peerName", peerName
             )
@@ -609,7 +599,7 @@ public class NodeRepository {
             WITH n, sum(rest) AS activity
             SET n.activity = activity, n.activityUpdatedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "deadline", Instant.now().minus(Workload.ACTIVITY_UPDATE_PERIOD).toEpochMilli(),
                 "limit", limit,
                 "bottom", Instant.now().minus(Duration.ofHours(POSTING_ACTIVITY_DECAY_HOURS)).getEpochSecond(),

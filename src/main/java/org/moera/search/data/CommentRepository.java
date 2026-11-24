@@ -1,9 +1,7 @@
 package org.moera.search.data;
 
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import jakarta.inject.Inject;
 
@@ -13,6 +11,7 @@ import org.moera.lib.node.types.body.Body;
 import org.moera.lib.node.types.principal.Principal;
 import org.moera.search.api.model.SearchRepliedToUtil;
 import org.moera.search.util.BodyUtil;
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -33,7 +32,7 @@ public class CommentRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})
             } AS e
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -47,7 +46,7 @@ public class CommentRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             MERGE (p)<-[:UNDER]-(c:Comment:Entry {id: $commentId})
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -63,7 +62,7 @@ public class CommentRepository {
                   (o:MoeraNode {name: $ownerName})
             MERGE (o)<-[:OWNER]-(c)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -80,7 +79,7 @@ public class CommentRepository {
                   (p)<-[:UNDER]-(rt:Comment {id: $repliedToId})
             MERGE (c)-[:REPLIED_TO]->(rt)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -90,33 +89,14 @@ public class CommentRepository {
     }
 
     public void fillComment(String nodeName, String postingId, String commentId, CommentInfo info) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("revisionId", info.getRevisionId());
-        args.put("ownerFullName", info.getOwnerFullName());
-        args.put("ownerSourceUri", info.getOwnerSourceUri());
-        args.put("heading", info.getHeading());
-        if (info.getRepliedTo() != null) {
-            String repliedTo = objectMapper.writeValueAsString(SearchRepliedToUtil.build(info.getRepliedTo()));
-            args.put("repliedTo", repliedTo);
-        } else {
-            args.put("repliedTo", null);
-        }
+        String repliedTo = info.getRepliedTo() != null
+            ? objectMapper.writeValueAsString(SearchRepliedToUtil.build(info.getRepliedTo()))
+            : null;
         Body bodyPreview = info.getBodyPreview() != null && !info.getBodyPreview().getEncoded().equals(Body.EMPTY)
             ? info.getBodyPreview()
             : info.getBody();
         String bodyPreviewEncoded = bodyPreview != null ? bodyPreview.getEncoded() : "";
-        args.put("bodyPreview", bodyPreviewEncoded);
         var counts = BodyUtil.countBodyMedia(info.getBody(), info.getMedia());
-        args.put("imageCount", counts.imageCount());
-        args.put("attachmentCount", counts.attachmentCount());
-        args.put("videoPresent", counts.videoPresent());
-        args.put("createdAt", info.getCreatedAt());
-        args.put("editedAt", info.getEditedAt());
-        args.put("viewPrincipal", CommentOperations.getView(info.getOperations(), Principal.PUBLIC).getValue());
-        args.put("now", Instant.now().toEpochMilli());
 
         database.tx().run(
             """
@@ -137,24 +117,40 @@ public class CommentRepository {
                 c.scan = true,
                 c.scannedAt = $now
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "revisionId", info.getRevisionId(),
+                "ownerFullName", info.getOwnerFullName(),
+                "ownerSourceUri", info.getOwnerSourceUri(),
+                "heading", info.getHeading(),
+                "repliedTo", repliedTo,
+                "bodyPreview", bodyPreviewEncoded,
+                "imageCount", counts.imageCount(),
+                "attachmentCount", counts.attachmentCount(),
+                "videoPresent", counts.videoPresent(),
+                "createdAt", info.getCreatedAt(),
+                "editedAt", info.getEditedAt(),
+                "viewPrincipal", CommentOperations.getView(info.getOperations(), Principal.PUBLIC).getValue(),
+                "now", Instant.now().toEpochMilli()
+            )
         );
     }
 
     public void setHeading(String nodeName, String postingId, String commentId, String heading) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("heading", heading);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.heading = $heading
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "heading", heading
+            )
         );
     }
 
@@ -166,7 +162,7 @@ public class CommentRepository {
                   (mf:MediaFile {id: $mediaFileId})
             CREATE (c)-[:AVATAR {shape: $shape}]->(mf)
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -183,7 +179,7 @@ public class CommentRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})-[a:AVATAR]->()
             DELETE a
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -198,7 +194,7 @@ public class CommentRepository {
                            <-[:UNDER]-(c:Comment {id: $commentId})
             RETURN c.revisionId AS revisionId, c.viewPrincipal AS viewPrincipal
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -218,7 +214,7 @@ public class CommentRepository {
                            <-[:UNDER]-(c:Comment {id: $commentId})
             RETURN c.documentId AS id
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -233,7 +229,7 @@ public class CommentRepository {
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.documentId = $documentId
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -248,7 +244,7 @@ public class CommentRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})<-[:UNDER]-(c:Comment)
             RETURN c.documentId AS id
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -266,7 +262,7 @@ public class CommentRepository {
                 ELSE c.sheriffMarks + [$sheriffName]
             END
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "nodeName", nodeName,
                 "postingId", postingId,
@@ -283,7 +279,7 @@ public class CommentRepository {
             WHERE c.sheriffMarks IS NOT NULL AND $sheriffName IN c.sheriffMarks
             SET c.sheriffMarks = [mark IN c.sheriffMarks WHERE mark <> $sheriffName]
             """,
-            Map.of(
+            Values.parameters(
                 "sheriffName", sheriffName,
                 "nodeName", nodeName,
                 "postingId", postingId,
@@ -295,14 +291,6 @@ public class CommentRepository {
     public void addMediaPreview(
         String nodeName, String postingId, String commentId, String mediaNodeName, String mediaId, String mediaFileId
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("mediaNodeName", Objects.equals(mediaNodeName, nodeName) ? null : mediaNodeName);
-        args.put("mediaId", mediaId);
-        args.put("mediaFileId", mediaFileId);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -310,7 +298,14 @@ public class CommentRepository {
                   (mf:MediaFile {id: $mediaFileId})
             CREATE (c)-[:MEDIA_PREVIEW {mediaNodeName: $mediaNodeName, mediaId: $mediaId}]->(mf)
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "mediaNodeName", Objects.equals(mediaNodeName, nodeName) ? null : mediaNodeName,
+                "mediaId", mediaId,
+                "mediaFileId", mediaFileId
+            )
         );
     }
 
@@ -321,7 +316,7 @@ public class CommentRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})-[mp:MEDIA_PREVIEW]->()
             DELETE mp
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -336,7 +331,7 @@ public class CommentRepository {
                            <-[:UNDER]-(:Comment {id: $commentId})-[mp:MEDIA_PREVIEW]->()
             RETURN coalesce(mp.mediaNodeName, $nodeName) AS mediaNodeName, mp.mediaId AS mediaId
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -353,14 +348,6 @@ public class CommentRepository {
         String nodeName, String postingId, String commentId, String remoteMediaNodeName, String remoteMediaId,
         String mediaId
     ) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("commentId", commentId);
-        args.put("remoteMediaNodeName", remoteMediaNodeName);
-        args.put("remoteMediaId", remoteMediaId);
-        args.put("mediaId", mediaId);
-
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -368,7 +355,14 @@ public class CommentRepository {
             WHERE mp.mediaNodeName = $remoteMediaNodeName AND mp.mediaId = $remoteMediaId
             SET mp.mediaNodeName = null, mp.mediaId = $mediaId
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "remoteMediaNodeName", remoteMediaNodeName,
+                "remoteMediaId", remoteMediaId,
+                "mediaId", mediaId
+            )
         );
     }
 
@@ -379,7 +373,7 @@ public class CommentRepository {
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.scan = true, c.scannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -395,7 +389,7 @@ public class CommentRepository {
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.scan = false, c.scannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -412,7 +406,7 @@ public class CommentRepository {
             OPTIONAL MATCH (c)<-[:MENTIONED_IN]-(m:Mention)
             DETACH DELETE m, c
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -427,7 +421,7 @@ public class CommentRepository {
             OPTIONAL MATCH (c)<-[:MENTIONED_IN]-(m:Mention)
             DETACH DELETE m, c
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -441,7 +435,7 @@ public class CommentRepository {
                            <-[:UNDER]-(c:Comment {id: $commentId})
             RETURN c.scanReactions IS NOT NULL AS scanned
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -456,7 +450,7 @@ public class CommentRepository {
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.scanReactions = true, c.reactionsScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -472,7 +466,7 @@ public class CommentRepository {
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.scanReactions = false, c.reactionsScannedAt = $now
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,

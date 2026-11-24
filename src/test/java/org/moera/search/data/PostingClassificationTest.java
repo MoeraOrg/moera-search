@@ -18,6 +18,7 @@ import org.moera.lib.node.types.body.Body;
 import org.neo4j.driver.Record;
 import org.neo4j.driver.Result;
 import org.neo4j.driver.TransactionContext;
+import org.neo4j.driver.Value;
 import org.neo4j.driver.Values;
 import org.neo4j.driver.internal.InternalRecord;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -35,8 +36,8 @@ class PostingClassificationTest {
     void setUp() {
         ReflectionTestUtils.setField(repository, "database", database);
         when(database.tx()).thenReturn(tx);
-        when(tx.run(anyString(), any(Map.class))).thenAnswer(call -> {
-            queries.add(new Query(call.getArgument(0), call.getArgument(1)));
+        when(tx.run(anyString(), any(Value.class))).thenAnswer(call -> {
+            queries.add(new Query(call.getArgument(0), call.getArgument(1, Value.class).asMap()));
             var result = mock(Result.class);
             when(result.list(any())).thenAnswer(map -> records.stream()
                 .map((Function<Record, ?>) map.getArgument(0)).toList());
@@ -65,7 +66,7 @@ class PostingClassificationTest {
 
         assertThat(queries.getFirst().cypher()).contains("p.classifiedAt IS NULL", "ORDER BY p.createdAt DESC",
             "p.documentId IS NOT NULL", "p.revisionId IS NOT NULL");
-        assertThat(queries.getFirst().parameters()).containsEntry("limit", 30);
+        assertThat(queries.getFirst().parameters()).containsEntry("limit", 30L);
     }
 
     @Test

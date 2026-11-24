@@ -1,8 +1,8 @@
 package org.moera.search.data;
 
-import java.util.Map;
 import jakarta.inject.Inject;
 
+import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,7 +19,7 @@ public class CacheCommentDigestRepository {
             })
             RETURN ch.digest AS digest
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -37,7 +37,7 @@ public class CacheCommentDigestRepository {
                 ON CREATE
                     SET ch.digest = $digest
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,

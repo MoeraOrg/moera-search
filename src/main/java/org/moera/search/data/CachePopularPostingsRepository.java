@@ -2,12 +2,11 @@ package org.moera.search.data;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.RecommendedPostingInfo;
+import org.neo4j.driver.Values;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -35,10 +34,8 @@ public class CachePopularPostingsRepository {
             RETURN ch.%s AS value
             """.formatted(fieldName);
 
-        var args = new HashMap<String, Object>();
-        args.put("sheriffName", sheriffName != null ? sheriffName : "");
-
-        return deserialize(database.tx().run(query, args).single().get("value").asString(null));
+        var result = database.tx().run(query, Values.parameters("sheriffName", sheriffName != null ? sheriffName : ""));
+        return deserialize(result.single().get("value").asString(null));
     }
 
     private void setCached(String fieldName, String sheriffName, List<RecommendedPostingInfo> postings) {
@@ -50,12 +47,14 @@ public class CachePopularPostingsRepository {
             SET ch.%s = $value
             """.formatted(fieldName);
 
-        var args = new HashMap<String, Object>();
-        args.put("sheriffName", sheriffName != null ? sheriffName : "");
-        args.put("value", serialize(postings));
-        args.put("deadline", Instant.now().plus(1, ChronoUnit.HOURS).toEpochMilli());
-
-        database.tx().run(query, args);
+        database.tx().run(
+            query,
+            Values.parameters(
+                "sheriffName", sheriffName != null ? sheriffName : "",
+                "value", serialize(postings),
+                "deadline", Instant.now().plus(1, ChronoUnit.HOURS).toEpochMilli()
+            )
+        );
     }
 
     public String serialize(List<RecommendedPostingInfo> postings) {
@@ -115,7 +114,7 @@ public class CachePopularPostingsRepository {
             WHERE ch.deadline < $now
             DELETE ch
             """,
-            Map.of("now", Instant.now().toEpochMilli())
+            Values.parameters("now", Instant.now().toEpochMilli())
         );
     }
 

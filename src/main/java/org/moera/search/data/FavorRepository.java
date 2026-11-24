@@ -1,8 +1,6 @@
 package org.moera.search.data;
 
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import jakarta.inject.Inject;
 
 import org.neo4j.driver.Values;
@@ -85,7 +83,7 @@ public class FavorRepository {
                   (source)-[:OWNER]->(actor:MoeraNode), (target)-[:OWNER]->(owner:MoeraNode)
             UNWIND [target, owner] AS recipient
             """ + MERGE_LINK_FAVOR,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "referencedNodeName", referencedNodeName,
@@ -108,7 +106,7 @@ public class FavorRepository {
             WHERE link.createdAt <= $receivedAt
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "referencedNodeName", referencedNodeName,
@@ -128,7 +126,7 @@ public class FavorRepository {
             MATCH (p)<-[:MENTIONED_IN|REFERRED_IN|REFERS]-(:Mention|Reference)<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -162,7 +160,7 @@ public class FavorRepository {
                 f.createdAt = $createdAt,
                 f.deadline = $deadline
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "publisherName", publisherName,
@@ -176,11 +174,6 @@ public class FavorRepository {
     }
 
     public void deletePublicationFavors(String nodeName, String postingId, String publisherName, String storyId) {
-        var args = new HashMap<String, Object>();
-        args.put("nodeName", nodeName);
-        args.put("postingId", postingId);
-        args.put("publisherName", publisherName);
-        args.put("storyId", storyId);
         database.tx().run(
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
@@ -189,7 +182,12 @@ public class FavorRepository {
             WHERE $storyId IS NULL OR pb.storyId = $storyId
             DETACH DELETE f
             """,
-            args
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "publisherName", publisherName,
+                "storyId", storyId
+            )
         );
     }
 
@@ -200,7 +198,7 @@ public class FavorRepository {
                   <-[:CONTAINS]-(:Publication)<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -234,7 +232,7 @@ public class FavorRepository {
                 f.createdAt = $createdAt,
                 f.deadline = $deadline
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -264,7 +262,7 @@ public class FavorRepository {
                 f.createdAt = $createdAt,
                 f.deadline = $deadline
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -283,7 +281,7 @@ public class FavorRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})<-[:MENTIONED_IN*0..1]-()<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -298,7 +296,7 @@ public class FavorRepository {
                   <-[:UNDER]-(:Comment)<-[:MENTIONED_IN*0..1]-()<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -332,7 +330,7 @@ public class FavorRepository {
                 f.createdAt = $createdAt,
                 f.deadline = $deadline
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "reactionOwnerName", reactionOwnerName,
@@ -352,7 +350,7 @@ public class FavorRepository {
                   (f:Favor)-[:CAUSED_BY]->(r)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "reactionOwnerName", reactionOwnerName
@@ -367,7 +365,7 @@ public class FavorRepository {
                   <-[:REACTS_TO]-(:Reaction)<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -393,7 +391,7 @@ public class FavorRepository {
                 f.createdAt = $createdAt,
                 f.deadline = $deadline
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -415,7 +413,7 @@ public class FavorRepository {
                   (f:Favor)-[:CAUSED_BY]->(r)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId,
@@ -431,7 +429,7 @@ public class FavorRepository {
                   <-[:UNDER]-(:Comment {id: $commentId})<-[:REACTS_TO]-(:Reaction)<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "commentId", commentId
@@ -446,7 +444,7 @@ public class FavorRepository {
                   <-[:UNDER]-(:Comment)<-[:REACTS_TO]-(:Reaction)<-[:CAUSED_BY]-(f:Favor)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -467,7 +465,7 @@ public class FavorRepository {
                 f.createdAt = $createdAt,
                 f.deadline = $deadline
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId,
                 "value", FavorType.NOVICE.getValue(),
@@ -485,7 +483,7 @@ public class FavorRepository {
                   -[:CAUSED_BY]->(:Onboarding)
             DETACH DELETE f
             """,
-            Map.of(
+            Values.parameters(
                 "nodeName", nodeName,
                 "postingId", postingId
             )
@@ -499,7 +497,7 @@ public class FavorRepository {
             WHERE f.deadline < $now
             DETACH DELETE f
             """,
-            Map.of("now", Instant.now().toEpochMilli())
+            Values.parameters("now", Instant.now().toEpochMilli())
         );
     }
 
