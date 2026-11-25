@@ -194,6 +194,7 @@ readPopularity      float
 commentPopularity   float
 commentFad          float
 popularity          float
+recommendationBenefit int                   (seconds)
 recommendationOrder int NOT NULL
 INDEX posting_id ON (id)
 INDEX posting_scan ON (scan, scannedAt)

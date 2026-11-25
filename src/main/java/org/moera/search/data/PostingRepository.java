@@ -47,7 +47,8 @@ public class PostingRepository {
                 (p)<-[:REACTS_TO]-(r:Reaction WHERE r.negative = false AND r.createdAt > $yesterday)
             } AS dayReactions,
             COUNT {(p)<-[:UNDER]-(:Comment)} AS totalComments,
-            COUNT {(p)<-[:UNDER]-(c:Comment WHERE c.createdAt > $yesterday)} AS dayComments
+            COUNT {(p)<-[:UNDER]-(c:Comment WHERE c.createdAt > $yesterday)} AS dayComments,
+            p.recommendationBenefit AS benefit
         """;
 
     @Inject
@@ -591,6 +592,7 @@ public class PostingRepository {
      * int dayReactions
      * int totalComments
      * int dayComments
+     * Integer benefit (optional)
      */
     private RecommendedPostingInfo buildRecommendedPosting(org.neo4j.driver.Record r) {
         var info = new RecommendedPostingInfo();
@@ -610,6 +612,8 @@ public class PostingRepository {
         info.setLastDayPositiveReactions(r.get("dayReactions").asInt(0));
         info.setTotalComments(r.get("totalComments").asInt(0));
         info.setLastDayComments(r.get("dayComments").asInt(0));
+        var benefit = r.get("benefit");
+        info.setBenefit(benefit.isNull() ? null : benefit.asInt());
         return info;
     }
 

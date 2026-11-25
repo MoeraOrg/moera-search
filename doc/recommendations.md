@@ -141,8 +141,8 @@ ob = number of current onboarding favors targeting the posting
 external = 25 when the source node has a non-empty sourceUri, otherwise 0
 
 engagement = r + 5*c + 25*ob - external
-boost = trunc(tanh(engagement / 35) * 600000)
-recommendationOrder = createdAt + boost
+recommendationBenefit = trunc(tanh(engagement / 35) * 600000)
+recommendationOrder = createdAt + recommendationBenefit
 ```
 
 Both `createdAt` and the resulting order are in seconds. The boost is therefore capped below 600,000 seconds, about 6.94
@@ -156,9 +156,9 @@ The value is updated on posting fill, direct comment addition/deletion, direct p
 the hourly removal of expired onboarding favors. Updating a source node profile also recomputes the value for all its
 postings so changes to `sourceUri` take effect. Publication favors and their deletion do not change it.
 
-Migration V26 initialized existing postings with the same formula without the onboarding term. Runtime recomputation
-uses the current formula with onboarding and the external-source penalty. Migration V33 applies the current formula to
-existing postings whose source profile already contains `sourceUri`.
+Migration V26 initialized existing postings with the same formula without the onboarding term. Migration V33 applies
+the current formula to existing postings with a source node. Migration V34 derives `recommendationBenefit` from the
+stored order and creation time and clears the cached popularity lists so they include the new field on the next request.
 
 ### Posting popularity
 
@@ -235,7 +235,7 @@ not explicitly check posting visibility, scan status, age, or whether `createdAt
 The limit is applied after candidate ordering and these filters, but before optional avatar matching and result
 projection. Each result contains source node name, posting ID, owner identity/avatar, heading, total positive reactions,
 positive reactions in the last 24 hours, total comments, and comments in the last 24 hours. The last-day counts are
-response metadata; they do not affect any request-time ordering.
+response metadata. The response also includes the stored `recommendationBenefit` as `benefit` when it is available.
 
 ### Identified client: primary personalized candidates
 
