@@ -233,9 +233,10 @@ No sheriff filtering is applied when `sheriff` is null. The fragment requires a 
 not explicitly check posting visibility, scan status, age, or whether `createdAt` is present.
 
 The limit is applied after candidate ordering and these filters, but before optional avatar matching and result
-projection. Each result contains source node name, posting ID, owner identity/avatar, heading, total positive reactions,
-positive reactions in the last 24 hours, total comments, and comments in the last 24 hours. The last-day counts are
-response metadata. The response also includes the stored `recommendationBenefit` as `benefit` when it is available.
+projection. Each result contains the source node name, posting ID, owner identity and avatar, and heading. Positive
+reactions, comments, and sharings each have a total and a count for the last 24 hours. Sharings include publications
+outside the source node and references in postings it does not own. The response also includes the stored
+`recommendationBenefit` as `benefit` when available.
 
 ### Identified client: primary personalized candidates
 

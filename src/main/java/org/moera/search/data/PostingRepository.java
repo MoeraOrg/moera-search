@@ -34,6 +34,18 @@ public class PostingRepository {
                     AND (p.sheriffMarks IS NULL OR NOT ($sheriffName IN p.sheriffMarks))
             )
         LIMIT $limit
+        CALL (p, n) {
+            MATCH (p)<-[:CONTAINS]-(pb:Publication)-[:PUBLISHED_IN]->(publisher:MoeraNode)
+            WHERE publisher <> n
+            RETURN count(*) AS totalPublications,
+                   count(CASE WHEN pb.publishedAt > $yesterdayMillis / 1000 THEN 1 END) AS dayPublications
+        }
+        CALL (p, n) {
+            MATCH (p)<-[:REFERS]-(r:Reference)-[:REFERRED_IN]->(referring:Posting)
+            WHERE NOT (referring)-[:OWNER]->(n)
+            RETURN count(*) AS totalReferences,
+                   count(CASE WHEN r.createdAt > $yesterdayMillis THEN 1 END) AS dayReferences
+        }
         OPTIONAL MATCH (o)-[a:AVATAR]->(mf:MediaFile)
         RETURN
             n.name AS nodeName,
@@ -44,10 +56,12 @@ public class PostingRepository {
             p.heading AS heading,
             COUNT {(p)<-[:REACTS_TO]-(:Reaction {negative: false})} AS totalReactions,
             COUNT {
-                (p)<-[:REACTS_TO]-(r:Reaction WHERE r.negative = false AND r.createdAt > $yesterday)
+                (p)<-[:REACTS_TO]-(r:Reaction WHERE r.negative = false AND r.createdAt > $yesterdayMillis / 1000)
             } AS dayReactions,
             COUNT {(p)<-[:UNDER]-(:Comment)} AS totalComments,
-            COUNT {(p)<-[:UNDER]-(c:Comment WHERE c.createdAt > $yesterday)} AS dayComments,
+            COUNT {(p)<-[:UNDER]-(c:Comment WHERE c.createdAt > $yesterdayMillis / 1000)} AS dayComments,
+            totalPublications + totalReferences AS totalSharings,
+            dayPublications + dayReferences AS daySharings,
             p.recommendationBenefit AS benefit
         """;
 
@@ -491,7 +505,7 @@ public class PostingRepository {
             """.formatted(fieldName) + RETURN_RECOMMENDATIONS,
             Values.parameters(
                 "sheriffName", sheriffName,
-                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit
             )
         ).list(this::buildRecommendedPosting);
@@ -515,7 +529,7 @@ public class PostingRepository {
             """ + RETURN_RECOMMENDATIONS,
             Values.parameters(
                 "sheriffName", sheriffName,
-                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit
             )
         ).list(this::buildRecommendedPosting);
@@ -547,7 +561,7 @@ public class PostingRepository {
             Values.parameters(
                 "clientName", clientName,
                 "sheriffName", sheriffName,
-                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit,
                 "feedName", feedName
             )
@@ -572,7 +586,7 @@ public class PostingRepository {
             Values.parameters(
                 "clientName", clientName,
                 "sheriffName", sheriffName,
-                "yesterday", Instant.now().minus(1, ChronoUnit.DAYS).getEpochSecond(),
+                "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit,
                 "feedName", feedName
             )
@@ -592,6 +606,8 @@ public class PostingRepository {
      * int dayReactions
      * int totalComments
      * int dayComments
+     * int totalSharings
+     * int daySharings
      * Integer benefit (optional)
      */
     private RecommendedPostingInfo buildRecommendedPosting(org.neo4j.driver.Record r) {
@@ -612,6 +628,8 @@ public class PostingRepository {
         info.setLastDayPositiveReactions(r.get("dayReactions").asInt(0));
         info.setTotalComments(r.get("totalComments").asInt(0));
         info.setLastDayComments(r.get("dayComments").asInt(0));
+        info.setTotalSharings(r.get("totalSharings").asInt());
+        info.setLastDaySharings(r.get("daySharings").asInt());
         var benefit = r.get("benefit");
         info.setBenefit(benefit.isNull() ? null : benefit.asInt());
         return info;
