@@ -57,6 +57,7 @@ class EntryLinksIngestTest {
         ));
         var posting = new PostingInfo();
         posting.setId("post");
+        posting.setOwnerName("source");
         posting.setRevisionId("latest");
         var body = new Body();
         body.setText("""
@@ -74,7 +75,7 @@ class EntryLinksIngestTest {
 
         ingest.ingest("source_0", posting);
 
-        assertThat(updates).hasSize(4);
+        assertThat(updates).hasSize(5);
         assertThat(updates.stream().filter(MentionUpdate.class::isInstance)
             .map(MentionUpdate.class::cast).map(MentionUpdate::getJobParameters))
             .allSatisfy(parameters -> {
@@ -90,7 +91,7 @@ class EntryLinksIngestTest {
             .allSatisfy(parameters -> assertThat(parameters.revisionId()).isEqualTo("latest"))
             .extracting(parameters ->
                 (parameters.delete() ? "-" : "+") + parameters.referencedNodeName() + "/" + parameters.referencedPostingId()
-            ).containsExactlyInAnyOrder("+other_0/three", "-removed_0/two");
+            ).containsExactlyInAnyOrder("+other_0/three", "+source_0/post", "-removed_0/two");
         verify(nodes).newNode("alice_0");
         verify(nodes).newNode("other_0");
     }

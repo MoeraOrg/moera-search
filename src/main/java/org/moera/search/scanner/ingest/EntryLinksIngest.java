@@ -1,8 +1,10 @@
 package org.moera.search.scanner.ingest;
 
+import java.util.Objects;
 import java.util.Set;
 import jakarta.inject.Inject;
 
+import org.moera.lib.naming.NodeName;
 import org.moera.lib.node.types.CommentInfo;
 import org.moera.lib.node.types.PostingInfo;
 import org.moera.search.data.Database;
@@ -37,7 +39,7 @@ public class EntryLinksIngest {
         var links = EntryLinksExtractor.extract(posting.getBody(), true);
         long now = System.currentTimeMillis();
         ingestMentions(nodeName, posting.getId(), null, posting.getRevisionId(), links.mentions(), now);
-        ingestReferences(nodeName, posting.getId(), posting.getRevisionId(), links.references(), now);
+        ingestReferences(nodeName, posting, links.references(), now);
     }
 
     public void ingest(String nodeName, CommentInfo comment) {
@@ -66,12 +68,15 @@ public class EntryLinksIngest {
     }
 
     private void ingestReferences(
-        String nodeName, String postingId, String revisionId, Set<PostingLocation> references, long now
+        String nodeName, PostingInfo posting, Set<PostingLocation> references, long now
     ) {
-        var stored = database.read(() -> referenceRepository.findAll(nodeName, postingId));
+        String postingId = posting.getId();
+        String revisionId = posting.getRevisionId();
+        String owner = NodeName.expand(posting.getOwnerName());
         var source = new PostingLocation(nodeName, postingId);
+        var stored = database.read(() -> referenceRepository.findAll(nodeName, postingId));
         for (var target : references) {
-            if (!source.equals(target) && !stored.contains(target)) {
+            if (!stored.contains(target) && (!source.equals(target) || Objects.equals(owner, target.nodeName()))) {
                 nodeIngest.newNode(target.nodeName());
                 updateQueue.offer(new ReferenceUpdate(
                     false, nodeName, postingId, target.nodeName(), target.postingId(), now, revisionId

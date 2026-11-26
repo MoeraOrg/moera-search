@@ -18,6 +18,7 @@ import org.moera.search.media.MediaManager;
 import org.moera.search.scanner.UpdateQueue;
 import org.moera.search.scanner.updates.CommentsScanUpdate;
 import org.moera.search.scanner.updates.PostingReactionsScanUpdate;
+import org.moera.search.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -78,11 +79,12 @@ public class PostingIngest {
     private UpdateQueue updateQueue;
 
     public void ingest(String nodeName, PostingInfo posting, Supplier<String> carteSupplier) {
+        String ownerName = Util.expandNodeName(posting.getOwnerName());
         var novice = database.read(() -> postingRepository.isNoviceOrReturned(nodeName));
 
         database.writeNoResult(() -> postingRepository.createPosting(nodeName, posting.getId()));
-        if (!posting.getOwnerName().equals(nodeName)) {
-            nodeIngest.newNode(posting.getOwnerName());
+        if (!ownerName.equals(nodeName)) {
+            nodeIngest.newNode(ownerName);
         }
         boolean hasReactions =
             posting.getReactions() != null
@@ -91,7 +93,7 @@ public class PostingIngest {
                 || !ObjectUtils.isEmpty(posting.getReactions().getNegative())
             );
         database.writeNoResult(() -> {
-            postingRepository.assignPostingOwner(nodeName, posting.getId(), posting.getOwnerName());
+            postingRepository.assignPostingOwner(nodeName, posting.getId(), ownerName);
             if (posting.getTotalComments() == 0) {
                 postingRepository.scanCommentsSucceeded(nodeName, posting.getId());
             }

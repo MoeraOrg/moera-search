@@ -106,10 +106,10 @@ comments, reactions, publications, onboarding favor, index document, and graph n
 
 ### Mentions and references
 
-A mention favor connects the posting or comment author to the mentioned node. A reference creates two favors from
-the referring posting's author, one targeting the linked posting and one targeting its owner. Each favor points to
-its `Mention` or `Reference` as the cause and uses its creation time for decay. Removing the cause also removes
-its favors, including when the linked posting is deleted.
+A mention favor connects the posting or comment author to the mentioned node. A reference to a node other than the
+referring author's node creates two favors from the author, one for the linked posting and one for its owner.
+References to the author's own node still create a graph link. Each favor uses its cause's creation time for decay.
+Removing the cause also removes its favors, including when the linked posting is deleted.
 
 ### Favor parameters
 

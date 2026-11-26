@@ -81,6 +81,7 @@ public class FavorRepository {
                   <-[:REFERRED_IN]-(link:Reference)-[:REFERS]->(target:Posting {id: $referencedPostingId})
                   -[:SOURCE]->(:MoeraNode {name: $referencedNodeName}),
                   (source)-[:OWNER]->(actor:MoeraNode), (target)-[:OWNER]->(owner:MoeraNode)
+            WHERE actor.name <> $referencedNodeName
             UNWIND [target, owner] AS recipient
             """ + MERGE_LINK_FAVOR,
             Values.parameters(

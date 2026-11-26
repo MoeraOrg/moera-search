@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -15,9 +18,11 @@ import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.moera.lib.node.types.PostingInfo;
 import org.moera.search.index.Index;
 import org.moera.search.scanner.ingest.CommentIngest;
 import org.moera.search.scanner.ingest.FavorIngest;
+import org.moera.search.scanner.ingest.NodeIngest;
 import org.moera.search.scanner.ingest.PostingIngest;
 import org.moera.search.scanner.ingest.ReactionIngest;
 import org.moera.search.scanner.updates.MentionJob;
@@ -85,7 +90,7 @@ class EntryLinksTest {
     }
 
     @Test
-    void eachReferenceFavorsItsTargetAndItsTargetOwnerIndependently() {
+    void onlyReferencesToAnotherNodeFavorTheTargetAndItsOwner() {
         withGraph((tx, database) -> {
             long now = Instant.now().toEpochMilli();
             references.add("first_0", "post", "second_0", "post", now);
@@ -96,20 +101,21 @@ class EntryLinksTest {
             favorIngest.reference("first_0", "post", "second_0", "post");
             favorIngest.reference("first_0", "post", "second_0", "post");
             favorIngest.reference("first_0", "post", "first_0", "other");
+            references.add("first_0", "post", "first_0", "post", now);
+            favorIngest.reference("first_0", "post", "first_0", "post");
+            assertThat(references.exists("first_0", "post", "first_0", "other")).isTrue();
+            assertThat(references.exists("first_0", "post", "first_0", "post")).isTrue();
             favorIngest.mention("first_0", "post", null, "author_0");
 
             assertThat(favorEndpoints(tx)).containsExactlyInAnyOrder(
-                "Reference:first_0->post", "Reference:first_0->author_0",
-                "Reference:first_0->other", "Reference:first_0->author_0", "Mention:first_0->author_0"
+                "Reference:first_0->post", "Reference:first_0->author_0", "Mention:first_0->author_0"
             );
 
             var job = referenceJob(database);
             executeReferenceUpdate(job, true, "latest", now - 1);
-            assertThat(favorEndpoints(tx)).hasSize(5);
+            assertThat(favorEndpoints(tx)).hasSize(3);
             executeReferenceUpdate(job, true, "latest", now);
-            assertThat(favorEndpoints(tx)).containsExactlyInAnyOrder(
-                "Reference:first_0->other", "Reference:first_0->author_0", "Mention:first_0->author_0"
-            );
+            assertThat(favorEndpoints(tx)).containsExactly("Mention:first_0->author_0");
 
             postingIngest.delete("first_0", "other");
             assertThat(favorEndpoints(tx)).containsExactly("Mention:first_0->author_0");
@@ -121,6 +127,39 @@ class EntryLinksTest {
             assertThat(favorEndpoints(tx)).hasSize(4);
             postingIngest.delete("first_0", "post");
             assertThat(postings.exists("first_0", "post")).isFalse();
+            assertThat(favorEndpoints(tx)).isEmpty();
+        });
+    }
+
+    @Test
+    void referenceUsesTheExpandedAuthorNameAssignedDuringIngest() {
+        withGraph(tx -> {
+            tx.run("""
+                CREATE (author:MoeraNode {name: 'author_2'}),
+                       (author)<-[:SOURCE]-(:Posting {id: 'target'})-[:OWNER]->(author)
+                """).consume();
+            var ingest = spy(postingIngest);
+            var nodes = mock(NodeIngest.class);
+            ReflectionTestUtils.setField(ingest, "nodeIngest", nodes);
+            ReflectionTestUtils.setField(ingest, "favorIngest", mock(FavorIngest.class));
+            doReturn(null).when(ingest).update(any(), any(), any());
+            var posting = new PostingInfo();
+            posting.setId("alias");
+            posting.setOwnerName("author_002");
+            posting.setTotalComments(0);
+            posting.setFeedReferences(List.of());
+            ingest.ingest("first_0", posting, () -> null);
+            verify(nodes).newNode("author_2");
+            assertThat(tx.run("""
+                MATCH (:Posting {id: 'alias'})-[:OWNER]->(actor:MoeraNode)
+                RETURN actor.name
+                """).single().get(0).asString()).isEqualTo("author_2");
+
+            long now = Instant.now().toEpochMilli();
+            references.add("first_0", "alias", "author_2", "target", now);
+            favorIngest.reference("first_0", "alias", "author_2", "target");
+
+            assertThat(references.exists("first_0", "alias", "author_2", "target")).isTrue();
             assertThat(favorEndpoints(tx)).isEmpty();
         });
     }
