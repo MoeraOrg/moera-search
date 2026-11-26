@@ -144,6 +144,7 @@ public class SearchEntriesController {
         var page = new SearchTextPageInfo();
         page.setPage(filter.getPage());
 
+        boolean signedIn = requestContext.hasClientScope(Scope.VIEW_CONTENT);
         try {
             var searchResult = index.search(
                 filter.getEntryType(),
@@ -159,14 +160,14 @@ public class SearchEntriesController {
                 filter.getAttachmentPresent(),
                 Util.toTimestamp(filter.getCreatedAfter()),
                 Util.toTimestamp(filter.getCreatedBefore()),
-                requestContext.hasClientScope(Scope.VIEW_CONTENT),
+                signedIn,
                 filter.getPage(),
                 filter.getLimit()
             );
             var entries = searchResult.total() > 0
                 ? database.read(
                     () -> entryRepository.findDocuments(
-                        filter.getEntryType(), searchResult.documentIds(), filter.getSheriffName()
+                        filter.getEntryType(), searchResult.documentIds(), filter.getSheriffName(), signedIn
                     )
                 )
                 : Collections.<SearchEntryInfo>emptyList();

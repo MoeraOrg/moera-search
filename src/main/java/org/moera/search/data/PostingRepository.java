@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import jakarta.inject.Inject;
 
+import org.moera.lib.node.types.BodyFormat;
 import org.moera.lib.node.types.PostingInfo;
 import org.moera.lib.node.types.PostingOperations;
 import org.moera.lib.node.types.RecommendedPostingInfo;
@@ -139,6 +140,7 @@ public class PostingRepository {
             bodyPreview.setSubject(info.getBody().getSubject());
         }
         var counts = BodyUtil.countBodyMedia(info.getBody(), info.getMedia());
+        var viewComments = PostingOperations.getViewComments(info.getOperations(), Principal.PUBLIC);
 
         database.tx().run(
             """
@@ -148,12 +150,15 @@ public class PostingRepository {
                 p.ownerSourceUri = $ownerSourceUri,
                 p.heading = $heading,
                 p.bodyPreview = $bodyPreview,
+                p.body = $body,
+                p.bodyFormat = $bodyFormat,
                 p.imageCount = $imageCount,
                 p.attachmentCount = $attachmentCount,
                 p.videoPresent = $videoPresent,
                 p.createdAt = $createdAt,
                 p.editedAt = $editedAt,
                 p.viewPrincipal = $viewPrincipal,
+                p.viewCommentsPrincipal = $viewCommentsPrincipal,
                 p.scan = true,
                 p.scannedAt = $now,
                 p.classificationVersion = coalesce(p.classificationVersion, 0) + 1,
@@ -168,13 +173,42 @@ public class PostingRepository {
                 "ownerSourceUri", info.getOwnerSourceUri(),
                 "heading", info.getHeading(),
                 "bodyPreview", bodyPreview.getEncoded(),
+                "body", info.getBody().getEncoded(),
+                "bodyFormat", BodyFormat.toValue(info.getBodyFormat()),
                 "imageCount", counts.imageCount(),
                 "attachmentCount", counts.attachmentCount(),
                 "videoPresent", counts.videoPresent(),
                 "createdAt", info.getCreatedAt(),
                 "editedAt", info.getEditedAt(),
                 "viewPrincipal", PostingOperations.getView(info.getOperations(), Principal.PUBLIC).getValue(),
+                "viewCommentsPrincipal", viewComments.getValue(),
                 "now", Instant.now().toEpochMilli()
+            )
+        );
+    }
+
+    public void updateBodyAndViewComments(String nodeName, PostingInfo info) {
+        // Lock the posting before checking the revision, as a regular update may have already supplied the body.
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
+            SET p._bodyLock = true
+            REMOVE p._bodyLock
+            WITH p
+            WHERE p.revisionId = $revisionId AND coalesce(p.viewPrincipal, 'public') = $viewPrincipal
+            SET p.body = coalesce(p.body, $body),
+                p.bodyFormat = coalesce(p.bodyFormat, $bodyFormat),
+                p.viewCommentsPrincipal = $viewCommentsPrincipal
+            """,
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", info.getId(),
+                "revisionId", info.getRevisionId(),
+                "viewPrincipal", PostingOperations.getView(info.getOperations(), Principal.PUBLIC).getValue(),
+                "viewCommentsPrincipal",
+                    PostingOperations.getViewComments(info.getOperations(), Principal.PUBLIC).getValue(),
+                "body", info.getBody().getEncoded(),
+                "bodyFormat", BodyFormat.toValue(info.getBodyFormat())
             )
         );
     }
@@ -227,7 +261,8 @@ public class PostingRepository {
         var r = database.tx().run(
             """
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
-            RETURN p.revisionId AS revisionId, p.viewPrincipal AS viewPrincipal
+            RETURN p.revisionId AS revisionId, p.viewPrincipal AS viewPrincipal, p.body IS NOT NULL AS bodyPresent,
+                   p.viewCommentsPrincipal AS viewCommentsPrincipal
             """,
             Values.parameters(
                 "nodeName", nodeName,
@@ -237,7 +272,9 @@ public class PostingRepository {
 
         return new EntryRevision(
             r.get("revisionId").asString(null),
-            r.get("viewPrincipal").asString(Principal.PUBLIC.getValue())
+            r.get("viewPrincipal").asString(Principal.PUBLIC.getValue()),
+            r.get("bodyPresent").asBoolean(),
+            r.get("viewCommentsPrincipal").asString(null)
         );
     }
 

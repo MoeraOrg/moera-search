@@ -68,7 +68,7 @@ public class Upgrader implements Runnable {
                     "Initiating rescan of posting {} at node {}",
                     posting.postingId(), posting.nodeName()
                 );
-                updateQueue.offer(new PostingUpdateUpdate(posting.nodeName(), posting.postingId(), true));
+                updateQueue.offer(new PostingUpdateUpdate(posting.nodeName(), posting.postingId(), posting.force()));
                 database.writeNoResult(() ->
                     upgradeRepository.deletePostingRescan(posting.nodeName(), posting.postingId())
                 );
@@ -96,7 +96,7 @@ public class Upgrader implements Runnable {
                     comment.commentId(), comment.postingId(), comment.nodeName()
                 );
                 updateQueue.offer(
-                    new CommentUpdateUpdate(comment.nodeName(), comment.postingId(), comment.commentId(), true)
+                    new CommentUpdateUpdate(comment.nodeName(), comment.postingId(), comment.commentId(), comment.force())
                 );
                 database.writeNoResult(() ->
                     upgradeRepository.deleteCommentRescan(comment.nodeName(), comment.postingId(), comment.commentId())

@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.List;
 import jakarta.inject.Inject;
 
+import org.moera.lib.node.types.BodyFormat;
 import org.moera.lib.node.types.SearchEntryInfo;
 import org.moera.lib.node.types.SearchEntryOperations;
 import org.moera.lib.node.types.SearchEntryType;
@@ -27,6 +28,25 @@ public class EntryRepository {
                 -[:PUBLISHED_IN]->(n)
             RETURN min(publication.publishedAt) AS earliestPublishedAt
         }
+        """;
+
+    private static final String SEARCH_RESULT_FIELDS = """
+            o AS owner,
+            mf AS avatar,
+            a.shape AS avatarShape,
+            e AS entry,
+            coalesce(e.viewPrincipal, 'public') IN $bodyViewPrincipals
+                AND (NOT e:Comment OR EXISTS {
+                    MATCH (e)-[:UNDER]->(parent:Posting)
+                    WHERE coalesce(parent.viewPrincipal, 'public') IN $bodyViewPrincipals
+                        AND parent.viewCommentsPrincipal IN $bodyViewPrincipals
+                })
+                AS bodyVisible,
+            mp AS mediaPreview,
+            md.mediaNodeName AS mediaPreviewNodeName,
+            md.mediaId AS mediaPreviewId,
+            pa.mimeType AS mediaPreviewMimeType,
+            earliestPublishedAt
         """;
 
     @Inject
@@ -190,19 +210,7 @@ public class EntryRepository {
                     """;
             }
         );
-        query.append(
-            """
-                o AS owner,
-                mf AS avatar,
-                a.shape AS avatarShape,
-                e AS entry,
-                mp AS mediaPreview,
-                md.mediaNodeName AS mediaPreviewNodeName,
-                md.mediaId AS mediaPreviewId,
-                pa.mimeType AS mediaPreviewMimeType,
-                earliestPublishedAt
-            """
-        );
+        query.append(SEARCH_RESULT_FIELDS);
 
         return database.tx().run(
             query.toString(),
@@ -217,13 +225,14 @@ public class EntryRepository {
                 "maxImageCount", maxImageCount,
                 "videoPresent", videoPresent,
                 "sheriffName", sheriffName,
+                "bodyViewPrincipals", bodyViewPrincipals(signedIn),
                 "limit", limit
             )
         ).list(this::buildSearchResult);
     }
 
     public List<SearchEntryInfo> findDocuments(
-        SearchEntryType entryType, List<String> documentIds, String sheriffName
+        SearchEntryType entryType, List<String> documentIds, String sheriffName, boolean signedIn
     ) {
         if (documentIds.isEmpty()) {
             return Collections.emptyList();
@@ -297,27 +306,22 @@ public class EntryRepository {
                     """;
             }
         );
-        query.append(
-            """
-                o AS owner,
-                mf AS avatar,
-                a.shape AS avatarShape,
-                e AS entry,
-                mp AS mediaPreview,
-                md.mediaNodeName AS mediaPreviewNodeName,
-                md.mediaId AS mediaPreviewId,
-                pa.mimeType AS mediaPreviewMimeType,
-                earliestPublishedAt
-            """
-        );
+        query.append(SEARCH_RESULT_FIELDS);
 
         return database.tx().run(
             query.toString(),
             Values.parameters(
                 "ids", documentIds,
-                "sheriffName", sheriffName
+                "sheriffName", sheriffName,
+                "bodyViewPrincipals", bodyViewPrincipals(signedIn)
             )
         ).list(this::buildSearchResult);
+    }
+
+    private static List<String> bodyViewPrincipals(boolean signedIn) {
+        return signedIn
+            ? List.of(Principal.PUBLIC.getValue(), Principal.SIGNED.getValue())
+            : List.of(Principal.PUBLIC.getValue());
     }
 
     /*
@@ -355,6 +359,14 @@ public class EntryRepository {
             info.setOwnerAvatar(AvatarImageUtil.build(avatar, avatarShape));
         }
         info.setBodyPreview(new Body(entry.get("bodyPreview").asString()));
+        var body = entry.get("body").asString(null);
+        if (body != null && r.get("bodyVisible").asBoolean(false)) {
+            info.setBody(new Body(body));
+            var bodyFormat = entry.get("bodyFormat").asString(null);
+            if (bodyFormat != null) {
+                info.setBodyFormat(BodyFormat.forValue(bodyFormat));
+            }
+        }
         info.setHeading(entry.get("heading").asString(null));
         info.setImageCount(entry.get("imageCount").asInt(0));
         info.setAttachmentCount(entry.get("attachmentCount").asInt(0));
@@ -374,7 +386,7 @@ public class EntryRepository {
         if (info.getCommentId() == null && !r.get("earliestPublishedAt").isNull()) {
             info.setEarliestPublishedAt(r.get("earliestPublishedAt").asLong());
         }
-        var viewPrincipal = entry.get("viewPrincipal").asString(null);
+        var viewPrincipal = entry.get("viewPrincipal").asString(Principal.PUBLIC.getValue());
         if (!Principal.PUBLIC.getValue().equals(viewPrincipal)) {
             var operations = new SearchEntryOperations();
             operations.setView(new Principal(viewPrincipal));

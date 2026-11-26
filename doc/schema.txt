@@ -48,6 +48,8 @@ ownerFullName       string
 heading             string NOT NULL
 repliedTo           string                  (SearchRepliedTo)
 bodyPreview         string NOT NULL         (Body)
+body                string                  (Body)
+bodyFormat          string                  (BodyFormat)
 imageCount          int NOT NULL
 attachmentCount     int NOT NULL
 videoPresent        boolean NOT NULL
@@ -71,6 +73,8 @@ revisionId          string NOT NULL
 ownerFullName       string
 heading             string NOT NULL
 bodyPreview         string NOT NULL         (Body)
+body                string                  (Body)
+bodyFormat          string                  (BodyFormat)
 imageCount          int NOT NULL
 attachmentCount     int NOT NULL
 videoPresent        boolean NOT NULL
@@ -172,12 +176,15 @@ revisionId          string NOT NULL
 ownerFullName       string
 heading             string NOT NULL
 bodyPreview         string NOT NULL         (Body)
+body                string                  (Body)
+bodyFormat          string                  (BodyFormat)
 imageCount          int NOT NULL
 attachmentCount     int NOT NULL
 videoPresent        boolean NOT NULL
 createdAt           int NOT NULL            (sec timestamp)
 editedAt            int                     (sec timestamp)
 viewPrincipal       string
+viewCommentsPrincipal string
 scan                boolean/int             (ScanStatus)
 scannedAt           int                     (ms timestamp)
 classifiedAt        int                     (ms timestamp)
@@ -282,6 +289,7 @@ mediaId             string
 (:Comment)-[:REPLIED_TO]->(:Comment)
 
 (:Upgrade)-[:RESCAN]->(:Posting|Comment)
+force               boolean                 (absent = true)
 
 (:MoeraNode)<-[:SCANS]-(:Job)
 

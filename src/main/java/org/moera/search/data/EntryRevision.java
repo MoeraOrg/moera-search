@@ -8,7 +8,7 @@ import org.moera.lib.node.types.PostingInfo;
 import org.moera.lib.node.types.PostingOperations;
 import org.moera.lib.node.types.principal.Principal;
 
-public record EntryRevision(String revisionId, String viewPrincipal) {
+public record EntryRevision(String revisionId, String viewPrincipal, boolean bodyPresent, String viewCommentsPrincipal) {
 
     public boolean sameRevision(String revisionId, String viewPrincipal) {
         return Objects.equals(this.revisionId, revisionId) && Objects.equals(this.viewPrincipal, viewPrincipal);

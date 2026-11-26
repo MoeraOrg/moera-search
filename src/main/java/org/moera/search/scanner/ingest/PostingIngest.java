@@ -4,6 +4,8 @@ import java.util.function.Supplier;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.PostingInfo;
+import org.moera.lib.node.types.PostingOperations;
+import org.moera.lib.node.types.principal.Principal;
 import org.moera.search.Workload;
 import org.moera.search.api.Feed;
 import org.moera.search.data.Database;
@@ -145,6 +147,11 @@ public class PostingIngest {
         if (!force) {
             var revision = database.read(() -> postingRepository.getRevision(nodeName, posting.getId()));
             if (revision.sameRevision(posting)) {
+                var viewCommentsPrincipal =
+                    PostingOperations.getViewComments(posting.getOperations(), Principal.PUBLIC).getValue();
+                if (!revision.bodyPresent() || !viewCommentsPrincipal.equals(revision.viewCommentsPrincipal())) {
+                    database.writeNoResult(() -> postingRepository.updateBodyAndViewComments(nodeName, posting));
+                }
                 return;
             }
         }

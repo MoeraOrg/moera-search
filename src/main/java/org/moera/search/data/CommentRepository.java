@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import jakarta.inject.Inject;
 
+import org.moera.lib.node.types.BodyFormat;
 import org.moera.lib.node.types.CommentInfo;
 import org.moera.lib.node.types.CommentOperations;
 import org.moera.lib.node.types.body.Body;
@@ -108,6 +109,8 @@ public class CommentRepository {
                 c.heading = $heading,
                 c.repliedTo = $repliedTo,
                 c.bodyPreview = $bodyPreview,
+                c.body = $body,
+                c.bodyFormat = $bodyFormat,
                 c.imageCount = $imageCount,
                 c.attachmentCount = $attachmentCount,
                 c.videoPresent = $videoPresent,
@@ -127,6 +130,8 @@ public class CommentRepository {
                 "heading", info.getHeading(),
                 "repliedTo", repliedTo,
                 "bodyPreview", bodyPreviewEncoded,
+                "body", info.getBody().getEncoded(),
+                "bodyFormat", BodyFormat.toValue(info.getBodyFormat()),
                 "imageCount", counts.imageCount(),
                 "attachmentCount", counts.attachmentCount(),
                 "videoPresent", counts.videoPresent(),
@@ -134,6 +139,29 @@ public class CommentRepository {
                 "editedAt", info.getEditedAt(),
                 "viewPrincipal", CommentOperations.getView(info.getOperations(), Principal.PUBLIC).getValue(),
                 "now", Instant.now().toEpochMilli()
+            )
+        );
+    }
+
+    public void fillMissingBody(String nodeName, CommentInfo info) {
+        // Lock the comment before checking the revision, as a regular update may have already supplied the body.
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
+                  <-[:UNDER]-(c:Comment {id: $commentId})
+            SET c._bodyLock = true
+            REMOVE c._bodyLock
+            WITH c
+            WHERE c.revisionId = $revisionId AND c.body IS NULL
+            SET c.body = $body, c.bodyFormat = $bodyFormat
+            """,
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", info.getPostingId(),
+                "commentId", info.getId(),
+                "revisionId", info.getRevisionId(),
+                "body", info.getBody().getEncoded(),
+                "bodyFormat", BodyFormat.toValue(info.getBodyFormat())
             )
         );
     }
@@ -192,7 +220,7 @@ public class CommentRepository {
             """
             OPTIONAL MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
                            <-[:UNDER]-(c:Comment {id: $commentId})
-            RETURN c.revisionId AS revisionId, c.viewPrincipal AS viewPrincipal
+            RETURN c.revisionId AS revisionId, c.viewPrincipal AS viewPrincipal, c.body IS NOT NULL AS bodyPresent
             """,
             Values.parameters(
                 "nodeName", nodeName,
@@ -203,7 +231,9 @@ public class CommentRepository {
 
         return new EntryRevision(
             r.get("revisionId").asString(null),
-            r.get("viewPrincipal").asString(Principal.PUBLIC.getValue())
+            r.get("viewPrincipal").asString(Principal.PUBLIC.getValue()),
+            r.get("bodyPresent").asBoolean(),
+            null
         );
     }
 

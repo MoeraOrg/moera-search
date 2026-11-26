@@ -266,7 +266,7 @@ public class Index {
                 IndexedDocument.class
             );
             return response.source() != null
-                ? new EntryRevision(response.source().getRevisionId(), response.source().getViewPrincipal())
+                ? new EntryRevision(response.source().getRevisionId(), response.source().getViewPrincipal(), false, null)
                 : null;
         } catch (IOException e) {
             throw new TransientIndexException(e);

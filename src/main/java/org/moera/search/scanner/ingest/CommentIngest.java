@@ -137,6 +137,9 @@ public class CommentIngest {
                 commentRepository.getRevision(nodeName, comment.getPostingId(), comment.getId())
             );
             if (revision.sameRevision(comment)) {
+                if (!revision.bodyPresent()) {
+                    database.writeNoResult(() -> commentRepository.fillMissingBody(nodeName, comment));
+                }
                 return;
             }
         }
