@@ -132,7 +132,7 @@ class EntryLinksTest {
     }
 
     @Test
-    void referenceUsesTheExpandedAuthorNameAssignedDuringIngest() {
+    void referenceToTheAuthorAssignedDuringIngestCreatesNoFavor() {
         withGraph(tx -> {
             tx.run("""
                 CREATE (author:MoeraNode {name: 'author_2'}),
@@ -144,22 +144,22 @@ class EntryLinksTest {
             ReflectionTestUtils.setField(ingest, "favorIngest", mock(FavorIngest.class));
             doReturn(null).when(ingest).update(any(), any(), any());
             var posting = new PostingInfo();
-            posting.setId("alias");
-            posting.setOwnerName("author_002");
+            posting.setId("source");
+            posting.setOwnerName("author_2");
             posting.setTotalComments(0);
             posting.setFeedReferences(List.of());
             ingest.ingest("first_0", posting, () -> null);
             verify(nodes).newNode("author_2");
             assertThat(tx.run("""
-                MATCH (:Posting {id: 'alias'})-[:OWNER]->(actor:MoeraNode)
+                MATCH (:Posting {id: 'source'})-[:OWNER]->(actor:MoeraNode)
                 RETURN actor.name
                 """).single().get(0).asString()).isEqualTo("author_2");
 
             long now = Instant.now().toEpochMilli();
-            references.add("first_0", "alias", "author_2", "target", now);
-            favorIngest.reference("first_0", "alias", "author_2", "target");
+            references.add("first_0", "source", "author_2", "target", now);
+            favorIngest.reference("first_0", "source", "author_2", "target");
 
-            assertThat(references.exists("first_0", "alias", "author_2", "target")).isTrue();
+            assertThat(references.exists("first_0", "source", "author_2", "target")).isTrue();
             assertThat(favorEndpoints(tx)).isEmpty();
         });
     }

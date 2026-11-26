@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.Set;
 import jakarta.inject.Inject;
 
-import org.moera.lib.naming.NodeName;
 import org.moera.lib.node.types.CommentInfo;
 import org.moera.lib.node.types.PostingInfo;
 import org.moera.search.data.Database;
@@ -72,7 +71,7 @@ public class EntryLinksIngest {
     ) {
         String postingId = posting.getId();
         String revisionId = posting.getRevisionId();
-        String owner = NodeName.expand(posting.getOwnerName());
+        String owner = posting.getOwnerName();
         var source = new PostingLocation(nodeName, postingId);
         var stored = database.read(() -> referenceRepository.findAll(nodeName, postingId));
         for (var target : references) {

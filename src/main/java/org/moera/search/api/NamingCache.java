@@ -105,7 +105,6 @@ public class NamingCache {
             try {
                 record = cache.get(name);
                 if (record == null) {
-                    cache.put(name, new Record());
                     run(name);
                     return null;
                 }
@@ -124,11 +123,12 @@ public class NamingCache {
     }
 
     private void run(String name) {
-        taskExecutor.execute(() -> queryName(name));
+        NodeName registeredName = NodeName.parse(name);
+        cache.computeIfAbsent(name, ignored -> new Record());
+        taskExecutor.execute(() -> queryName(name, registeredName));
     }
 
-    private void queryName(String name) {
-        NodeName registeredName = NodeName.parse(name);
+    private void queryName(String name, NodeName registeredName) {
         RegisteredNameInfo info = null;
         Throwable error = null;
         try {

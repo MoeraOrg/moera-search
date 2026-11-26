@@ -10,6 +10,13 @@
 - Use `@Inject` on fields for dependency injection. Do not annotate constructors with `@Inject`.
 - Do not pass dependencies through constructors.
 
+## Node names
+
+- Use full (expanded) node names, including the generation suffix, in API requests and responses and in the database.
+  Internal code can rely on this format without expanding or checking the name again.
+- Short node names may appear only in URLs, text such as posting or comment bodies, and search queries. Normalize
+  names extracted from these inputs with `NodeName.expand()` before passing them to other code.
+
 ## Neo4j
 
 - Use only Cypher features and procedures available in Neo4j Community Edition 2025.04+, including in migrations.

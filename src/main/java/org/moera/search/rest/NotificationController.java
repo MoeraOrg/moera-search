@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.json.JsonException;
 
 import org.moera.lib.crypto.CryptoUtil;
+import org.moera.lib.naming.NodeNameParsingException;
 import org.moera.lib.node.types.NotificationPacket;
 import org.moera.lib.node.types.Result;
 import org.moera.lib.node.types.notifications.Notification;
@@ -15,12 +16,12 @@ import org.moera.lib.node.types.validate.ValidationFailure;
 import org.moera.lib.node.types.validate.ValidationUtil;
 import org.moera.lib.util.LogUtil;
 import org.moera.search.api.NamingCache;
+import org.moera.search.api.RegisteredNameDetails;
 import org.moera.search.api.fingerprint.NotificationPacketFingerprintBuilder;
 import org.moera.search.auth.IncorrectSignatureException;
 import org.moera.search.global.ApiController;
 import org.moera.search.global.NoCache;
 import org.moera.search.rest.notification.NotificationRouter;
-import org.moera.search.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,8 +64,7 @@ public class NotificationController {
             Instant.ofEpochSecond(packet.getCreatedAt()).plus(10, ChronoUnit.MINUTES).isAfter(Instant.now()),
             "notification.created-at.too-old"
         );
-        String senderName = Util.expandNodeName(packet.getNodeName());
-        if (!verifySignature(packet, senderName)) {
+        if (!verifySignature(packet)) {
             throw new IncorrectSignatureException();
         }
 
@@ -77,7 +77,7 @@ public class NotificationController {
 
         notification.validate();
 
-        notification.setSenderNodeName(senderName);
+        notification.setSenderNodeName(packet.getNodeName());
         notification.setSenderFullName(packet.getFullName());
         notification.setSenderSourceUri(packet.getNodeSourceUri());
         notification.setSenderGender(packet.getGender());
@@ -91,8 +91,13 @@ public class NotificationController {
         return Result.OK;
     }
 
-    private boolean verifySignature(NotificationPacket packet, String senderName) {
-        var nameInfo = namingCache.get(senderName);
+    private boolean verifySignature(NotificationPacket packet) {
+        RegisteredNameDetails nameInfo;
+        try {
+            nameInfo = namingCache.get(packet.getNodeName());
+        } catch (NodeNameParsingException | IndexOutOfBoundsException e) {
+            throw new ValidationFailure("invalid-syntax");
+        }
         if (nameInfo == null || nameInfo.getSigningKey() == null) {
             return false;
         }

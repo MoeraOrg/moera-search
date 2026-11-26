@@ -36,7 +36,6 @@ import org.moera.search.scanner.updates.PostingUpdateUpdate;
 import org.moera.search.scanner.updates.PublicationAddUpdate;
 import org.moera.search.scanner.updates.PublicationDeleteUpdate;
 import org.moera.search.scanner.updates.SubscriptionUpdate;
-import org.moera.search.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.ObjectUtils;
@@ -66,7 +65,7 @@ public class SearchProcessor {
                 database.writeNoResult(() -> nodeRepository.rescanName(notification.getSenderNodeName()));
                 break;
             case FRIEND: {
-                String friendName = Util.expandNodeName(notification.getFriendUpdate().getNodeName());
+                String friendName = notification.getFriendUpdate().getNodeName();
                 log.info(
                     "Node {} added node {} to friends",
                     LogUtil.format(notification.getSenderNodeName()), LogUtil.format(friendName)
@@ -78,7 +77,7 @@ public class SearchProcessor {
                 break;
             }
             case UNFRIEND: {
-                String friendName = Util.expandNodeName(notification.getFriendUpdate().getNodeName());
+                String friendName = notification.getFriendUpdate().getNodeName();
                 log.info(
                     "Node {} removed node {} from friends",
                     LogUtil.format(notification.getSenderNodeName()), LogUtil.format(friendName)
@@ -91,7 +90,7 @@ public class SearchProcessor {
             }
             case SUBSCRIBE: {
                 var details = notification.getSubscriptionUpdate();
-                String subscriptionName = Util.expandNodeName(details.getNodeName());
+                String subscriptionName = details.getNodeName();
                 log.info(
                     "Node {} subscribed to node {}",
                     LogUtil.format(notification.getSenderNodeName()), LogUtil.format(subscriptionName)
@@ -106,7 +105,7 @@ public class SearchProcessor {
             }
             case UNSUBSCRIBE: {
                 var details = notification.getSubscriptionUpdate();
-                String subscriptionName = Util.expandNodeName(details.getNodeName());
+                String subscriptionName = details.getNodeName();
                 log.info(
                     "Node {} unsubscribed from node {}",
                     LogUtil.format(notification.getSenderNodeName()), LogUtil.format(subscriptionName)
@@ -121,7 +120,7 @@ public class SearchProcessor {
             }
             case BLOCK: {
                 var details = notification.getBlockUpdate();
-                String blockedName = Util.expandNodeName(details.getNodeName());
+                String blockedName = details.getNodeName();
                 log.info(
                     "Node {} blocked {} the node {}",
                     LogUtil.format(notification.getSenderNodeName()),
@@ -138,7 +137,7 @@ public class SearchProcessor {
             }
             case UNBLOCK: {
                 var details = notification.getBlockUpdate();
-                String blockedName = Util.expandNodeName(details.getNodeName());
+                String blockedName = details.getNodeName();
                 log.info(
                     "Node {} unblocked {} the node {}",
                     LogUtil.format(notification.getSenderNodeName()),
@@ -155,7 +154,7 @@ public class SearchProcessor {
             }
             case POSTING_ADD: {
                 var details = notification.getPostingUpdate();
-                String sourceName = Util.expandNodeName(details.getNodeName());
+                String sourceName = details.getNodeName();
                 log.info(
                     "Node {} published posting {} from node {} in feed {}",
                     LogUtil.format(notification.getSenderNodeName()),
@@ -190,7 +189,7 @@ public class SearchProcessor {
             }
             case POSTING_UPDATE: {
                 var details = notification.getPostingUpdate();
-                String sourceName = Util.expandNodeName(details.getNodeName());
+                String sourceName = details.getNodeName();
                 log.info(
                     "Node {} updated posting {} from node {}",
                     LogUtil.format(notification.getSenderNodeName()),
@@ -207,7 +206,7 @@ public class SearchProcessor {
             }
             case POSTING_DELETE: {
                 var details = notification.getPostingUpdate();
-                String sourceName = Util.expandNodeName(details.getNodeName());
+                String sourceName = details.getNodeName();
                 String storyId = ObjectUtils.isEmpty(details.getStoryId()) ? null : details.getStoryId();
                 log.info(
                     "Node {} deleted posting {} from node {}, story {}",
@@ -280,7 +279,7 @@ public class SearchProcessor {
             }
             case REACTION_ADD: {
                 var details = notification.getReactionUpdate();
-                String ownerName = Util.expandNodeName(details.getOwnerName());
+                String ownerName = details.getOwnerName();
                 if (details.getCommentId() == null) {
                     log.info(
                         "Node {} received a reaction from node {} to posting {}",
@@ -312,7 +311,7 @@ public class SearchProcessor {
             }
             case REACTION_DELETE: {
                 var details = notification.getReactionUpdate();
-                String ownerName = Util.expandNodeName(details.getOwnerName());
+                String ownerName = details.getOwnerName();
                 if (details.getCommentId() == null) {
                     log.info(
                         "Node {} deleted a reaction from node {} to posting {}",
@@ -400,7 +399,7 @@ public class SearchProcessor {
             }
             case POSTING_UPDATE_MEDIA: {
                 var details = notification.getPostingMediaUpdate();
-                String remoteMediaNodeName = Util.expandNodeName(details.getRemoteMediaNodeName());
+                String remoteMediaNodeName = details.getRemoteMediaNodeName();
                 log.info(
                     "Node {} updated location of remote media {} from node {} attached to posting {}",
                     LogUtil.format(notification.getSenderNodeName()),
@@ -428,14 +427,14 @@ public class SearchProcessor {
                 updateQueue.offer(
                     new PostingMediaTextUpdateUpdate(
                         notification.getSenderNodeName(), details.getPostingId(), details.getMediaId(),
-                        Util.expandNodeName(details.getMediaNodeName()), details.getTitle(), details.getTextContent()
+                        details.getMediaNodeName(), details.getTitle(), details.getTextContent()
                     )
                 );
                 break;
             }
             case COMMENT_UPDATE_MEDIA: {
                 var details = notification.getCommentMediaUpdate();
-                String remoteMediaNodeName = Util.expandNodeName(details.getRemoteMediaNodeName());
+                String remoteMediaNodeName = details.getRemoteMediaNodeName();
                 log.info(
                     "Node {} updated location of remote media {} from node {} attached to comment {} to posting {}",
                     LogUtil.format(notification.getSenderNodeName()),
@@ -465,7 +464,7 @@ public class SearchProcessor {
                 updateQueue.offer(
                     new CommentMediaTextUpdateUpdate(
                         notification.getSenderNodeName(), details.getPostingId(), details.getCommentId(),
-                        details.getMediaId(), Util.expandNodeName(details.getMediaNodeName()), details.getTitle(),
+                        details.getMediaId(), details.getMediaNodeName(), details.getTitle(),
                         details.getTextContent()
                     )
                 );

@@ -15,7 +15,6 @@ import org.moera.search.scanner.UpdateQueue;
 import org.moera.search.scanner.ingest.SheriffMarkIngest;
 import org.moera.search.scanner.updates.SheriffOrderUpdate;
 import org.moera.search.scanner.updates.SheriffScanUpdate;
-import org.moera.search.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +38,7 @@ public class UserListProcessor {
             return;
         }
 
-        String nodeName = Util.expandNodeName(notification.getNodeName());
+        String nodeName = notification.getNodeName();
         log.info(
             "Sheriff {} ordered to hide all content owned by node {}",
             LogUtil.format(notification.getSenderNodeName()),
@@ -62,7 +61,7 @@ public class UserListProcessor {
             return;
         }
 
-        String nodeName = Util.expandNodeName(notification.getNodeName());
+        String nodeName = notification.getNodeName();
         log.info(
             "Sheriff {} ordered to unhide all content owned by node {}",
             LogUtil.format(notification.getSenderNodeName()),

@@ -161,7 +161,7 @@ class SearchProcessorTest {
         String senderName, String feedName, String storyId, long publishedAt
     ) {
         var details = new SearchPostingUpdate();
-        details.setNodeName("source");
+        details.setNodeName("source_0");
         details.setPostingId("posting-id");
         details.setFeedName(feedName);
         details.setStoryId(storyId);

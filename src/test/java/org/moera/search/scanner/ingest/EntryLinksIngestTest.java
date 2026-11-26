@@ -57,7 +57,7 @@ class EntryLinksIngestTest {
         ));
         var posting = new PostingInfo();
         posting.setId("post");
-        posting.setOwnerName("source");
+        posting.setOwnerName("source_0");
         posting.setRevisionId("latest");
         var body = new Body();
         body.setText("""
