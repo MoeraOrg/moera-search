@@ -77,10 +77,17 @@ public class JevClient {
             }
 
             int status = response.statusCode();
+            String body = response.body();
             if (status >= 200 && status < 300) {
-                return readProbability(response.body());
+                try {
+                    return readProbability(body);
+                } catch (IOException e) {
+                    log.debug("Jev returned an invalid response body: {}", body);
+                    throw e;
+                }
             }
 
+            log.debug("Jev returned HTTP {} with response body: {}", status, body);
             String retryAfter = response.headers().firstValue("Retry-After").orElse(null);
             boolean retryable = status == 408 || status == 429 || status >= 500;
             if (!retryable || attempt >= MAX_RETRIES) {

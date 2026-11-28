@@ -22,10 +22,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Flow;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.moera.search.config.Config;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -116,6 +123,35 @@ class JevClientTest {
         }
         when(httpClient.send(any(), any(HttpResponse.BodyHandler.class))).thenReturn(response(200, "not json", null));
         assertThatThrownBy(() -> client.classify("message")).isInstanceOf(IOException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 401, 429})
+    void logsFullFailedResponseAtDebugLevel(int status) throws Exception {
+        String body = """
+            {
+              "error": {"message": "Request failed", "details": ["first", "last"]}
+            }
+            """;
+        when(httpClient.send(any(), any(HttpResponse.BodyHandler.class))).thenReturn(response(status, body, null));
+        var logger = (Logger) LoggerFactory.getLogger(JevClient.class);
+        var previousLevel = logger.getLevel();
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+
+        try {
+            assertThatThrownBy(() -> client.classify("message")).isInstanceOf(IOException.class);
+            assertThat(appender.list).filteredOn(event -> event.getLevel() == Level.DEBUG)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .hasSize(status == 429 ? 5 : 1)
+                .allSatisfy(message -> assertThat(message).contains(body));
+        } finally {
+            logger.setLevel(previousLevel);
+            logger.detachAppender(appender);
+            appender.stop();
+        }
     }
 
     @Test
