@@ -1,14 +1,19 @@
 package org.moera.search.scanner;
 
+import java.util.HashMap;
 import jakarta.inject.Inject;
 
+import org.moera.lib.node.types.body.Body;
+import org.moera.lib.node.types.body.BodyMappingException;
 import org.moera.search.Workload;
 import org.moera.search.data.Database;
 import org.moera.search.data.UpdateQueueInitializedEvent;
 import org.moera.search.data.UpgradeRepository;
 import org.moera.search.global.RequestCounter;
+import org.moera.search.index.LanguageAnalyzer;
 import org.moera.search.scanner.updates.CommentUpdateUpdate;
 import org.moera.search.scanner.updates.PostingUpdateUpdate;
+import org.moera.search.util.BodyUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -29,6 +34,9 @@ public class Upgrader implements Runnable {
     private UpgradeRepository upgradeRepository;
 
     @Inject
+    private LanguageAnalyzer languageAnalyzer;
+
+    @Inject
     private UpdateQueue updateQueue;
 
     @EventListener(UpdateQueueInitializedEvent.class)
@@ -42,6 +50,9 @@ public class Upgrader implements Runnable {
         try {
             try (var ignored = requestCounter.allot()) {
                 try (var ignored2 = database.open()) {
+                    if (!backfillLanguages()) {
+                        return;
+                    }
                     if (!rescanPostings()) {
                         return;
                     }
@@ -52,6 +63,47 @@ public class Upgrader implements Runnable {
             }
         } finally {
             log.info("Upgrader finished");
+        }
+    }
+
+    private boolean backfillLanguages() {
+        int total = 0;
+        while (!Thread.currentThread().isInterrupted()) {
+            int count = database.write(this::backfillLanguageBatch);
+            if (count == 0) {
+                log.info("Processed {} entries for language backfill", total);
+                return true;
+            }
+            total += count;
+        }
+        return false;
+    }
+
+    private int backfillLanguageBatch() {
+        var entries = upgradeRepository.takeLanguageBatch(Workload.UPGRADER_LANGUAGE_BATCH_SIZE);
+        var languages = new HashMap<String, String>();
+        for (var entry : entries) {
+            if (entry.body() == null) {
+                continue;
+            }
+            var body = decodeBody(entry);
+            var language = languageAnalyzer.detectLanguage(
+                body.getSubject(), BodyUtil.getText(body), entry.mediaText()
+            );
+            languages.put(entry.elementId(), language);
+        }
+        if (!languages.isEmpty()) {
+            upgradeRepository.setLanguages(languages);
+        }
+        return entries.size();
+    }
+
+    private Body decodeBody(UpgradeRepository.EntryForLanguage entry) {
+        try {
+            return new Body(entry.body());
+        } catch (BodyMappingException e) {
+            log.warn("Cannot decode body of entry {} for language detection, using media only", entry.elementId());
+            return new Body();
         }
     }
 

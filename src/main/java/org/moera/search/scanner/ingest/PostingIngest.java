@@ -197,7 +197,7 @@ public class PostingIngest {
         }
 
         var document = new IndexedDocument(nodeName, posting);
-        languageAnalyzer.analyze(document);
+        var lang = languageAnalyzer.analyze(document);
         database.readNoResult(() -> {
             document.setPublishers(publicationRepository.getPublishers(nodeName, posting.getId(), Feed.TIMELINE));
             document.setNews(publicationRepository.getPublishers(nodeName, posting.getId(), Feed.NEWS));
@@ -205,7 +205,10 @@ public class PostingIngest {
 
         if (documentId == null) {
             var id = index.index(document);
-            database.writeNoResult(() -> postingRepository.setDocumentId(nodeName, posting.getId(), id));
+            database.writeNoResult(() -> {
+                postingRepository.setDocumentId(nodeName, posting.getId(), id);
+                postingRepository.setLanguage(nodeName, posting.getId(), lang);
+            });
             documentId = id;
         } else {
             index.update(documentId, document);

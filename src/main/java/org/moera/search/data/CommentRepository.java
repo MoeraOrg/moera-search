@@ -268,6 +268,22 @@ public class CommentRepository {
         );
     }
 
+    public void setLanguage(String nodeName, String postingId, String commentId, String language) {
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
+                  <-[:UNDER]-(c:Comment {id: $commentId})
+            SET c.language = $language
+            """,
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "commentId", commentId,
+                "language", language
+            )
+        );
+    }
+
     public List<String> getAllDocumentIds(String nodeName, String postingId) {
         return database.tx().run(
             """

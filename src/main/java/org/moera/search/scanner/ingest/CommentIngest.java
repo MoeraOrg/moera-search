@@ -78,10 +78,9 @@ public class CommentIngest {
             nodeIngest.newNode(comment.getOwnerName());
         }
         var waitRepliedTo = comment.getRepliedTo() != null
-            ? database.read(() ->
+            && database.read(() ->
                 !commentRepository.exists(nodeName, comment.getPostingId(), comment.getRepliedTo().getId())
-            )
-            : false;
+            );
         boolean hasReactions =
             comment.getReactions() != null
             && (
@@ -187,7 +186,7 @@ public class CommentIngest {
         }
 
         var document = new IndexedDocument(nodeName, comment);
-        languageAnalyzer.analyze(document);
+        var lang = languageAnalyzer.analyze(document);
         database.readNoResult(() -> {
             document.setPublishers(publicationRepository.getPublishers(nodeName, comment.getPostingId(), Feed.TIMELINE));
             document.setNews(publicationRepository.getPublishers(nodeName, comment.getPostingId(), Feed.NEWS));
@@ -195,9 +194,10 @@ public class CommentIngest {
 
         if (documentId == null) {
             var id = index.index(document);
-            database.writeNoResult(() ->
-                commentRepository.setDocumentId(nodeName, comment.getPostingId(), comment.getId(), id)
-            );
+            database.writeNoResult(() -> {
+                commentRepository.setDocumentId(nodeName, comment.getPostingId(), comment.getId(), id);
+                commentRepository.setLanguage(nodeName, comment.getPostingId(), comment.getId(), lang);
+            });
             documentId = id;
         } else {
             index.update(documentId, document);

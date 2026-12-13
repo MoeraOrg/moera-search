@@ -50,6 +50,7 @@ repliedTo           string                  (SearchRepliedTo)
 bodyPreview         string NOT NULL         (Body)
 body                string                  (Body)
 bodyFormat          string                  (BodyFormat)
+language            string
 imageCount          int NOT NULL
 attachmentCount     int NOT NULL
 videoPresent        boolean NOT NULL
@@ -75,6 +76,7 @@ heading             string NOT NULL
 bodyPreview         string NOT NULL         (Body)
 body                string                  (Body)
 bodyFormat          string                  (BodyFormat)
+language            string
 imageCount          int NOT NULL
 attachmentCount     int NOT NULL
 videoPresent        boolean NOT NULL
@@ -163,6 +165,8 @@ scannedAt           int                     (ms timestamp)
 
 (:Onboarding) UNIQUE
 
+(:PendingLanguage)                          (temporary label on postings and comments awaiting language detection)
+
 (:PendingUpdate)
 id                  string NOT NULL
 type                string NOT NULL
@@ -178,6 +182,7 @@ heading             string NOT NULL
 bodyPreview         string NOT NULL         (Body)
 body                string                  (Body)
 bodyFormat          string                  (BodyFormat)
+language            string
 imageCount          int NOT NULL
 attachmentCount     int NOT NULL
 videoPresent        boolean NOT NULL

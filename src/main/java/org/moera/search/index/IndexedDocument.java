@@ -13,7 +13,6 @@ import org.moera.lib.node.types.principal.Principal;
 import org.moera.search.util.BodyUtil;
 import org.moera.search.util.MediaTextUtil;
 import org.moera.search.util.Util;
-import org.springframework.util.ObjectUtils;
 
 public class IndexedDocument {
 
@@ -67,33 +66,13 @@ public class IndexedDocument {
 
     private void analyzeBody(Body body, List<MediaAttachment> media) {
         subject = body.getSubject();
-        text = getText(body);
+        text = BodyUtil.getText(body);
         mediaText = MediaTextUtil.buildMediaText(media);
         var counts = BodyUtil.countBodyMedia(body, media);
         imageCount = counts.imageCount();
         attachmentCount = counts.attachmentCount();
         videoPresent = counts.videoPresent();
         hashtags = BodyUtil.extractHashtags(body.getText());
-    }
-
-    private static String getText(Body body) {
-        var buf = new StringBuilder();
-        if (body.getText() != null) {
-            buf.append(body.getText());
-        }
-        if (body.getLinkPreviews() != null) {
-            for (var linkPreview : body.getLinkPreviews()) {
-                if (!ObjectUtils.isEmpty(linkPreview.getTitle())) {
-                    buf.append(' ');
-                    buf.append(linkPreview.getTitle());
-                }
-                if (!ObjectUtils.isEmpty(linkPreview.getDescription())) {
-                    buf.append(' ');
-                    buf.append(linkPreview.getDescription());
-                }
-            }
-        }
-        return buf.toString();
     }
 
     public String getNodeName() {

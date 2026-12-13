@@ -305,6 +305,20 @@ public class PostingRepository {
         );
     }
 
+    public void setLanguage(String nodeName, String postingId, String language) {
+        database.tx().run(
+            """
+            MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
+            SET p.language = $language
+            """,
+            Values.parameters(
+                "nodeName", nodeName,
+                "postingId", postingId,
+                "language", language
+            )
+        );
+    }
+
     public void sheriffMark(String sheriffName, String nodeName, String postingId) {
         database.tx().run(
             """

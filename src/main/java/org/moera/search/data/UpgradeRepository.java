@@ -1,8 +1,11 @@
 package org.moera.search.data;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
+import org.moera.search.util.MediaTextUtil;
 import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 
@@ -78,6 +81,41 @@ public class UpgradeRepository {
                 "postingId", postingId,
                 "commentId", commentId
             )
+        );
+    }
+
+    public record EntryForLanguage(String elementId, String body, String mediaText) {
+    }
+
+    // Claim entries and save their languages in the same transaction, so a rollback restores the pending labels.
+    public List<EntryForLanguage> takeLanguageBatch(int limit) {
+        return database.tx().run(
+            """
+            MATCH (e:PendingLanguage)
+            WITH e LIMIT $limit
+            REMOVE e:PendingLanguage
+            RETURN elementId(e) AS elementId, CASE WHEN e.language IS NULL THEN e.body END AS body,
+                   [(e)<-[:ATTACHED]-(a:Attachment) | a{.title, .textContent}] AS media
+            """,
+            Values.parameters("limit", limit)
+        ).list(r -> new EntryForLanguage(
+            r.get("elementId").asString(),
+            r.get("body").asString(null),
+            r.get("media").asList(media -> MediaTextUtil.buildMediaText(
+                media.get("title").asString(null),
+                media.get("textContent").asString(null)
+            )).stream().filter(text -> !text.isEmpty()).collect(Collectors.joining(" "))
+        ));
+    }
+
+    public void setLanguages(Map<String, String> languages) {
+        database.tx().run(
+            """
+            MATCH (e)
+            WHERE elementId(e) IN keys($languages)
+            SET e.language = $languages[elementId(e)]
+            """,
+            Values.parameters("languages", languages)
         );
     }
 

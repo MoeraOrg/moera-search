@@ -12,13 +12,21 @@ import org.springframework.util.ObjectUtils;
 @Component
 public class LanguageAnalyzer {
 
+    private static final Language[] SUPPORTED_LANGUAGES = {
+        Language.ENGLISH,
+        Language.HEBREW,
+        Language.POLISH,
+        Language.RUSSIAN,
+        Language.UKRAINIAN
+    };
+
     private final LanguageDetector detector;
 
     public LanguageAnalyzer() {
-        detector = LanguageDetectorBuilder.fromLanguages(Language.ENGLISH, Language.RUSSIAN).build();
+        detector = LanguageDetectorBuilder.fromLanguages(SUPPORTED_LANGUAGES).build();
     }
 
-    public void analyze(IndexedDocument document) {
+    public String analyze(IndexedDocument document) {
         if (!ObjectUtils.isEmpty(document.getSubject())) {
             var lang = detector.detectLanguageOf(document.getSubject());
             if (lang == Language.RUSSIAN) {
@@ -37,6 +45,22 @@ public class LanguageAnalyzer {
                 document.setMediaTextRu(document.getMediaText());
             }
         }
+
+        return detectLanguage(document.getSubject(), document.getText(), document.getMediaText());
+    }
+
+    public String detectLanguage(String subject, String text, String mediaText) {
+        var full = new StringBuilder();
+        if (!ObjectUtils.isEmpty(subject)) {
+            full.append(subject);
+        }
+        if (!ObjectUtils.isEmpty(text)) {
+            full.append(' ').append(text);
+        }
+        if (!ObjectUtils.isEmpty(mediaText)) {
+            full.append(' ').append(mediaText);
+        }
+        return detector.detectLanguageOf(full.toString()).getIsoCode639_1().toString();
     }
 
     public List<String> getSearchFields(String text) {

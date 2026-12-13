@@ -105,6 +105,26 @@ public class BodyUtil {
         return null;
     }
 
+    public static String getText(Body body) {
+        var buf = new StringBuilder();
+        if (body.getText() != null) {
+            buf.append(body.getText());
+        }
+        if (body.getLinkPreviews() != null) {
+            for (var linkPreview : body.getLinkPreviews()) {
+                if (!ObjectUtils.isEmpty(linkPreview.getTitle())) {
+                    buf.append(' ');
+                    buf.append(linkPreview.getTitle());
+                }
+                if (!ObjectUtils.isEmpty(linkPreview.getDescription())) {
+                    buf.append(' ');
+                    buf.append(linkPreview.getDescription());
+                }
+            }
+        }
+        return buf.toString();
+    }
+
     public static List<String> extractHashtags(String text) {
         if (ObjectUtils.isEmpty(text)) {
             return Collections.emptyList();
