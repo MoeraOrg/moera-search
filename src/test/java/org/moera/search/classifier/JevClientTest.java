@@ -38,6 +38,10 @@ import tools.jackson.databind.ObjectMapper;
 
 class JevClientTest {
 
+    private static final String TOKEN_LIMIT = """
+        {"detail":{"error_type":"max_tokens_exceeded"}}
+        """;
+
     private final HttpClient httpClient = mock(HttpClient.class);
     private final RetryBackoff backoff = mock(RetryBackoff.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -72,6 +76,50 @@ class JevClientTest {
         assertThat(payload.path("questions").path("advertising").path("type").asString()).isEqualTo("noul");
         assertThat(payload.path("questions").path("advertising").path("instructions").asString())
             .isEqualTo("Is `message` an advertising?");
+    }
+
+    @Test
+    void tokenLimitShortensTheCurrentMessageAtWordBoundariesWithoutBackoff() throws Exception {
+        var tooLong = response(400, TOKEN_LIMIT, null);
+        when(httpClient.send(any(), any(HttpResponse.BodyHandler.class)))
+            .thenReturn(tooLong, tooLong, response(200, success(), null));
+
+        assertThat(client.classify("zero one two three four five")).isEqualTo(0.97);
+
+        assertMessages("zero one two three four five", "zero one two three", "zero one two");
+        verify(backoff, never()).nextDelay(any());
+    }
+
+    @Test
+    void tokenLimitKeepsEightyPercentOfCodePointsWithoutSpacesAndPreservesRetries() throws Exception {
+        var rateLimit = response(429, "{}", "2");
+        when(httpClient.send(any(), any(HttpResponse.BodyHandler.class)))
+            .thenReturn(response(400, TOKEN_LIMIT, null), rateLimit, rateLimit, rateLimit, rateLimit,
+                response(200, success(), null));
+
+        assertThat(client.classify("1234567🙂90")).isEqualTo(0.97);
+
+        assertMessages("1234567🙂90", "1234567🙂", "1234567🙂", "1234567🙂", "1234567🙂", "1234567🙂");
+        verify(backoff, times(4)).nextDelay("2");
+    }
+
+    @Test
+    void tokenLimitNeverSendsAnEmptyMessage() throws Exception {
+        when(httpClient.send(any(), any(HttpResponse.BodyHandler.class))).thenReturn(response(400, TOKEN_LIMIT, null));
+
+        assertThatThrownBy(() -> client.classify("🙂")).isInstanceOf(JevClient.JevException.class)
+            .hasMessageContaining("400");
+        verify(httpClient).send(any(), any(HttpResponse.BodyHandler.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not json", "{}", "{\"detail\":{\"message\":\"max_tokens_exceeded\"}}"})
+    void otherBadRequestsAreNotRetried(String body) throws Exception {
+        when(httpClient.send(any(), any(HttpResponse.BodyHandler.class))).thenReturn(response(400, body, null));
+
+        assertThatThrownBy(() -> client.classify("long message")).isInstanceOf(JevClient.JevException.class)
+            .hasMessageContaining("400");
+        verify(httpClient).send(any(), any(HttpResponse.BodyHandler.class));
     }
 
     @Test
@@ -160,6 +208,14 @@ class JevClientTest {
 
         assertThatThrownBy(() -> client.classify("message")).isInstanceOf(InterruptedException.class);
         verify(backoff, never()).nextDelay(any());
+    }
+
+    private void assertMessages(String... expected) throws Exception {
+        var requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient, times(expected.length)).send(requests.capture(), any(HttpResponse.BodyHandler.class));
+        assertThat(requests.getAllValues())
+            .extracting(request -> objectMapper.readTree(body(request)).path("state").path("message").asString())
+            .containsExactly(expected);
     }
 
     private static String success() {

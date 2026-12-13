@@ -31,6 +31,11 @@ Updating OpenSearch alone preserves classification; resets occur when stored pos
 Recommendation queries require a non-null probability strictly below `0.95`.
 Cached lists pick up this filter when regenerated through the existing cache lifecycle.
 
+On HTTP 400 with `detail.error_type` set to `max_tokens_exceeded`, the client immediately resends a shorter message.
+Each time, it keeps the first 80% of the current message by Unicode code point, rounding down and cutting back to
+the last whitespace boundary when possible. If nothing would remain, the request fails. Shortening the message
+does not count against the retry limit for transient failures.
+
 Connection errors, timeouts, HTTP 408/429, and server errors trigger up to four retries after the initial request.
 Retry delays grow exponentially from one second to a sixty-second cap, with jitter. `Retry-After` in seconds or
 HTTP-date form sets a minimum delay and can exceed the cap. Permanent HTTP errors are reported without immediate

@@ -48,8 +48,8 @@ public class JevClient {
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final RetryBackoff backoff = new RetryBackoff();
 
-    public double classify(String message) throws IOException, InterruptedException {
-        var request = HttpRequest.newBuilder(ENDPOINT)
+    private HttpRequest buildRequest(String message) {
+        return HttpRequest.newBuilder(ENDPOINT)
             .header("Authorization", "Bearer " + config.getJevApiKey())
             .header("Content-Type", "application/json")
             .timeout(Duration.ofSeconds(30))
@@ -62,16 +62,21 @@ public class JevClient {
                 ))
             ))))
             .build();
+    }
 
+    public double classify(String message) throws IOException, InterruptedException {
+        var request = buildRequest(message);
         backoff.reset();
-        for (int attempt = 0; ; attempt++) {
+        int retries = 0;
+        while (true) {
             HttpResponse<String> response;
             try {
                 response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             } catch (IOException e) {
-                if (attempt >= MAX_RETRIES) {
+                if (retries >= MAX_RETRIES) {
                     throw new JevException("Jev connection failed after retries", null, e);
                 }
+                retries++;
                 retry("connection error", null);
                 continue;
             }
@@ -88,13 +93,41 @@ public class JevClient {
             }
 
             log.debug("Jev returned HTTP {} with response body: {}", status, body);
+            if (status == 400 && isTokenLimitExceeded(body)) {
+                message = shorten(message);
+                if (!message.isEmpty()) {
+                    request = buildRequest(message);
+                    continue;
+                }
+            }
+
             String retryAfter = response.headers().firstValue("Retry-After").orElse(null);
             boolean retryable = status == 408 || status == 429 || status >= 500;
-            if (!retryable || attempt >= MAX_RETRIES) {
+            if (!retryable || retries >= MAX_RETRIES) {
                 throw new JevException("Jev returned HTTP " + status, retryAfter, null);
             }
+            retries++;
             retry("HTTP " + status, retryAfter);
         }
+    }
+
+    private boolean isTokenLimitExceeded(String body) {
+        try {
+            var errorType = objectMapper.readTree(body).path("detail").path("error_type");
+            return "max_tokens_exceeded".equals(errorType.asString());
+        } catch (JacksonException e) {
+            return false;
+        }
+    }
+
+    private static String shorten(String message) {
+        int length = message.codePointCount(0, message.length());
+        int end = message.offsetByCodePoints(0, (int) (length * 0.8));
+        int boundary = end;
+        while (boundary > 0 && !Character.isWhitespace(message.charAt(boundary))) {
+            boundary--;
+        }
+        return message.substring(0, boundary > 0 ? boundary : end).stripTrailing();
     }
 
     private void retry(String reason, String retryAfter) throws InterruptedException {
