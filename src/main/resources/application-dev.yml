@@ -1,0 +1,3 @@
+search:
+  debug:
+    allow-local-nodes: true

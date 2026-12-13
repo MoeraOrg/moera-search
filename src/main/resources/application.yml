@@ -18,3 +18,5 @@ search:
   naming-server: "https://naming.moera.org/moera-naming"
   sheriff-default: google-play-sheriff_0
   jev-api-key: ""  # TypeSafe API key for the classifier
+  debug:
+    allow-local-nodes: false

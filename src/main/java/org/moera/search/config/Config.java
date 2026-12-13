@@ -21,6 +21,7 @@ public class Config {
     private MediaConfig media = new MediaConfig();
     private String sheriffDefault;
     private String jevApiKey;
+    private DebugConfig debug = new DebugConfig();
 
     public boolean isDryRun() {
         return dryRun;
@@ -132,6 +133,14 @@ public class Config {
 
     public void setJevApiKey(String jevApiKey) {
         this.jevApiKey = jevApiKey;
+    }
+
+    public DebugConfig getDebug() {
+        return debug;
+    }
+
+    public void setDebug(DebugConfig debug) {
+        this.debug = debug;
     }
 
 }
