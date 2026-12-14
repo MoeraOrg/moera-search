@@ -15,6 +15,7 @@ import org.moera.search.api.Feed;
 import org.moera.search.api.model.AvatarImageUtil;
 import org.moera.search.api.model.PublicMediaFileInfoUtil;
 import org.moera.search.util.MomentFinder;
+import org.neo4j.driver.Record;
 import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -335,7 +336,7 @@ public class EntryRepository {
      * String avatarShape (optional)
      * Node entry
      */
-    private SearchEntryInfo buildSearchResult(org.neo4j.driver.Record r) {
+    private SearchEntryInfo buildSearchResult(Record r) {
         var info = new SearchEntryInfo();
         info.setNodeName(r.get("nodeName").asString());
         info.setPostingId(r.get("postingId").asString(null));

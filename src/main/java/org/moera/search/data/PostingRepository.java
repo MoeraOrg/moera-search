@@ -14,6 +14,7 @@ import org.moera.lib.node.types.body.Body;
 import org.moera.lib.node.types.principal.Principal;
 import org.moera.search.api.model.AvatarImageUtil;
 import org.moera.search.util.BodyUtil;
+import org.neo4j.driver.Record;
 import org.neo4j.driver.Values;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
@@ -670,7 +671,7 @@ public class PostingRepository {
      * int daySharings
      * Integer benefit (optional)
      */
-    private RecommendedPostingInfo buildRecommendedPosting(org.neo4j.driver.Record r) {
+    private RecommendedPostingInfo buildRecommendedPosting(Record r) {
         var info = new RecommendedPostingInfo();
         info.setNodeName(r.get("nodeName").asString());
         info.setPostingId(r.get("postingId").asString(null));

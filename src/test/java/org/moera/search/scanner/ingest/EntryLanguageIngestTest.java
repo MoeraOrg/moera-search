@@ -3,6 +3,7 @@ package org.moera.search.scanner.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,16 +40,6 @@ class EntryLanguageIngestTest {
     @Mock
     private CommentRepository commentRepository;
     @Mock
-    private PublicationRepository publicationRepository;
-    @Mock
-    private EntryLinksIngest entryLinksIngest;
-    @Mock
-    private MediaManager mediaManager;
-    @Mock
-    private HashtagIngest hashtagIngest;
-    @Mock
-    private AttachmentIngest attachmentIngest;
-    @Mock
     private Index index;
 
     @InjectMocks
@@ -61,6 +52,14 @@ class EntryLanguageIngestTest {
         var analyzer = new LanguageAnalyzer();
         ReflectionTestUtils.setField(postingIngest, "languageAnalyzer", analyzer);
         ReflectionTestUtils.setField(commentIngest, "languageAnalyzer", analyzer);
+        for (var type : List.of(
+            PublicationRepository.class, EntryLinksIngest.class, MediaManager.class,
+            HashtagIngest.class, AttachmentIngest.class
+        )) {
+            var dependency = mock(type);
+            ReflectionTestUtils.setField(postingIngest, null, dependency, type);
+            ReflectionTestUtils.setField(commentIngest, null, dependency, type);
+        }
         when(database.read(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
         doAnswer(call -> {
             call.getArgument(0, Runnable.class).run();

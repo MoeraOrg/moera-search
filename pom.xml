@@ -13,7 +13,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.3</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from the repository -->
     </parent>
 
@@ -24,25 +24,29 @@
 
         <libsass-maven-plugin.version>0.2.10-libsass_3.5.3</libsass-maven-plugin.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
-        <versions-maven-plugin.version>2.21.0</versions-maven-plugin.version>
+        <versions-maven-plugin.version>2.23.0</versions-maven-plugin.version>
 
-        <bouncycastle.bcprov-lts8on.version>2.73.10</bouncycastle.bcprov-lts8on.version>
-        <checkstyle.version>12.3.1</checkstyle.version>
-        <commons-io.version>2.21.0</commons-io.version>
-        <handlebars.version>4.5.2</handlebars.version>
-        <handlebars-springmvc.version>4.5.2</handlebars-springmvc.version>
+        <bouncycastle.bcprov-lts8on.version>2.73.14</bouncycastle.bcprov-lts8on.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
+        <commons-io.version>2.22.0</commons-io.version>
+        <handlebars.version>4.6.1</handlebars.version>
+        <handlebars-springmvc.version>4.6.1</handlebars-springmvc.version>
+        <jackson-2-bom.version>2.21.10</jackson-2-bom.version>
+        <jackson-bom.version>3.1.10</jackson-bom.version>
         <jakarta.inject.version>2.0.1.MR</jakarta.inject.version>
         <jakarta.validation.version>3.1.1</jakarta.validation.version>
-        <jsoup.version>1.23.2</jsoup.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <lingua.version>1.2.2</lingua.version>
-        <metadata-extractor.version>2.19.0</metadata-extractor.version>
+        <metadata-extractor.version>2.22.0</metadata-extractor.version>
         <moeralib.compatible.version>0.19.2-SNAPSHOT</moeralib.compatible.version>
         <moeralib.version>0.19.5-SNAPSHOT</moeralib.version>
-        <neo4j-java-driver.version>6.0.3</neo4j-java-driver.version>
-        <opensearch-java.version>3.7.0</opensearch-java.version>
-        <springdoc-openapi-ui.version>1.8.0</springdoc-openapi-ui.version>
+        <neo4j-java-driver.version>6.5.0</neo4j-java-driver.version>
+        <netty.version>4.2.22.Final</netty.version>
+        <opensearch-java.version>3.11.0</opensearch-java.version>
+        <springdoc-openapi-starter-webmvc-ui.version>3.3.0</springdoc-openapi-starter-webmvc-ui.version>
         <thumbnailator.version>0.4.21</thumbnailator.version>
-        <twelvemonkeys.version>3.13.1</twelvemonkeys.version>
+        <tomcat.version>11.0.30</tomcat.version>
+        <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
     </properties>
 
     <dependencies>
@@ -95,8 +99,8 @@
         </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-ui</artifactId>
-            <version>${springdoc-openapi-ui.version}</version>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc-openapi-starter-webmvc-ui.version}</version>
         </dependency>
         <dependency>
             <groupId>com.github.jknack</groupId>
@@ -127,6 +131,13 @@
             <groupId>com.github.pemistahl</groupId>
             <artifactId>lingua</artifactId>
             <version>${lingua.version}</version>
+            <exclusions>
+                <!-- Use the Okio version requested by OkHttp. -->
+                <exclusion>
+                    <groupId>com.squareup.okio</groupId>
+                    <artifactId>okio</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.drewnoakes</groupId>
