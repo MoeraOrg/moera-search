@@ -49,8 +49,13 @@ class LanguageAnalyzerTest {
     }
 
     @Test
-    void returnsNoneForAnEmptyDocument() {
-        assertThat(analyzer.analyze(new IndexedDocument())).isEqualTo("none");
+    void returnsNullForAnEmptyDocument() {
+        assertThat(analyzer.analyze(new IndexedDocument())).isNull();
+    }
+
+    @Test
+    void returnsNullWhenTextHasNoIdentifiableLanguage() {
+        assertThat(analyzer.detectLanguage(null, "123?!", null)).isNull();
     }
 
 }

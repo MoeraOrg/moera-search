@@ -35,7 +35,7 @@ class PostingRecommendationTest {
                        (author:MoeraNode {name: 'author_0'}),
                        (reader:MoeraNode {name: 'reader_0'}),
                        (machine:Machine),
-                       (shared:Posting {id: 'shared', heading: 'Shared', advertising: 0.1, popularity: 2,
+                       (shared:Posting {id: 'shared', heading: 'Shared', language: 'en', advertising: 0.1, popularity: 2,
                                         readPopularity: 2, commentPopularity: 2, recommendationOrder: 2}),
                        (unshared:Posting {id: 'unshared', heading: 'Unshared', advertising: 0.1, popularity: 1,
                                           readPopularity: 1, commentPopularity: 1, recommendationOrder: 1}),
@@ -73,15 +73,17 @@ class PostingRecommendationTest {
 
             var objectMapper = new ObjectMapper();
             for (List<RecommendedPostingInfo> list : List.of(
-                repository.findPopular(null, 10),
-                repository.findReadPopular(null, 10),
-                repository.findCommentPopular(null, 10),
-                repository.findRecommended("reader_0", "news", null, 10),
-                repository.findRecommendedByNobody("reader_0", "news", null, 10)
+                repository.findPopular(null, List.of("en"), 10),
+                repository.findReadPopular(null, List.of(), 10),
+                repository.findCommentPopular(null, List.of(), 10),
+                repository.findRecommended("reader_0", "news", null, List.of(), 10),
+                repository.findRecommendedByNobody("reader_0", "news", null, List.of(), 10)
             )) {
                 JsonNode response = objectMapper.valueToTree(list);
                 assertThat(response).extracting(post -> post.path("postingId").stringValue())
                     .containsExactly("shared", "unshared");
+                assertThat(response.get(0).path("language").stringValue()).isEqualTo("en");
+                assertThat(response.get(1).has("language")).isFalse();
                 assertThat(response).extracting(post -> post.path("totalSharings").asInt(-1)).containsExactly(5, 0);
                 assertThat(response).extracting(post -> post.path("lastDaySharings").asInt(-1)).containsExactly(3, 0);
             }

@@ -278,18 +278,17 @@ class EntryBodyTest {
             ReflectionTestUtils.setField(upgrader, "languageAnalyzer", new LanguageAnalyzer());
             upgrader.run();
 
-            assertThat(tx.run("MATCH (e:Entry) WHERE e.language <> 'none' RETURN e.id AS id, e.language AS language")
+            assertThat(tx.run("MATCH (e:Entry) WHERE e.language IS NOT NULL RETURN e.id AS id, e.language AS language")
                 .list(row -> row.get("id").asString() + ":" + row.get("language").asString()))
                 .containsExactlyInAnyOrder(
                     "posting:ru", "comment:he", "link:pl", "media:uk", "invalid:en", "known:en", "updated:pl"
                 );
-            assertThat(tx.run("MATCH (e:Comment {language: 'none'}) RETURN count(e) AS n").single().get("n").asInt())
-                .isEqualTo(Workload.UPGRADER_LANGUAGE_BATCH_SIZE);
-            assertThat(tx.run("MATCH (e:Entry) WHERE e.language IS NULL RETURN e.id AS id")
+            assertThat(tx.run("MATCH (e:Comment {body: '{}'}) WHERE e.language IS NULL RETURN count(e) AS n")
+                .single().get("n").asInt()).isEqualTo(Workload.UPGRADER_LANGUAGE_BATCH_SIZE);
+            assertThat(tx.run("MATCH (e:Entry) WHERE e.language IS NULL AND e.body IS NULL RETURN e.id AS id")
                 .list(row -> row.get("id").asString())).containsExactlyInAnyOrder("missing", "removed");
             assertThat(tx.run("MATCH (:Posting {classifiedAt: 42})<-[:UNDER]-(:Comment {scannedAt: 30}) RETURN 1")
                 .hasNext()).isTrue();
-            tx.run(migration).consume();
             assertThat(tx.run("MATCH (e:PendingLanguage) RETURN e").list()).isEmpty();
         });
     }

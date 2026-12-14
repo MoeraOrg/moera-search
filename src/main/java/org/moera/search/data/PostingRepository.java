@@ -27,6 +27,7 @@ public class PostingRepository {
         WHERE
             (n.badRecommendation IS NULL OR NOT n.badRecommendation)
             AND p.advertising IS NOT NULL AND p.advertising < 0.95
+            AND (isEmpty($languages) OR p.language IS NULL OR p.language IN $languages)
             AND (
                 $sheriffName IS NULL
                 OR
@@ -55,6 +56,7 @@ public class PostingRepository {
             mf AS avatar,
             a.shape AS avatarShape,
             p.heading AS heading,
+            p.language AS language,
             COUNT {(p)<-[:REACTS_TO]-(:Reaction {negative: false})} AS totalReactions,
             COUNT {
                 (p)<-[:REACTS_TO]-(r:Reaction WHERE r.negative = false AND r.createdAt > $yesterdayMillis / 1000)
@@ -546,7 +548,9 @@ public class PostingRepository {
                     .isBefore(Instant.now().minus(30, ChronoUnit.DAYS));
     }
 
-    private List<RecommendedPostingInfo> findPopularByField(String fieldName, String sheriffName, int limit) {
+    private List<RecommendedPostingInfo> findPopularByField(
+        String fieldName, String sheriffName, List<String> languages, int limit
+    ) {
         return database.tx().run(
             """
             MATCH (p:Posting)-[:SOURCE]->(n:MoeraNode)
@@ -556,21 +560,22 @@ public class PostingRepository {
             """.formatted(fieldName) + RETURN_RECOMMENDATIONS,
             Values.parameters(
                 "sheriffName", sheriffName,
+                "languages", languages,
                 "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit
             )
         ).list(this::buildRecommendedPosting);
     }
 
-    public List<RecommendedPostingInfo> findPopular(String sheriffName, int limit) {
-        return findPopularByField("popularity", sheriffName, limit);
+    public List<RecommendedPostingInfo> findPopular(String sheriffName, List<String> languages, int limit) {
+        return findPopularByField("popularity", sheriffName, languages, limit);
     }
 
-    public List<RecommendedPostingInfo> findReadPopular(String sheriffName, int limit) {
-        return findPopularByField("readPopularity", sheriffName, limit);
+    public List<RecommendedPostingInfo> findReadPopular(String sheriffName, List<String> languages, int limit) {
+        return findPopularByField("readPopularity", sheriffName, languages, limit);
     }
 
-    public List<RecommendedPostingInfo> findCommentPopular(String sheriffName, int limit) {
+    public List<RecommendedPostingInfo> findCommentPopular(String sheriffName, List<String> languages, int limit) {
         return database.tx().run(
             """
             MATCH (p:Posting)-[:SOURCE]->(n:MoeraNode)
@@ -580,6 +585,7 @@ public class PostingRepository {
             """ + RETURN_RECOMMENDATIONS,
             Values.parameters(
                 "sheriffName", sheriffName,
+                "languages", languages,
                 "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit
             )
@@ -587,7 +593,7 @@ public class PostingRepository {
     }
 
     public List<RecommendedPostingInfo> findRecommended(
-        String clientName, String feedName, String sheriffName, int limit
+        String clientName, String feedName, String sheriffName, List<String> languages, int limit
     ) {
         return database.tx().run(
             """
@@ -612,6 +618,7 @@ public class PostingRepository {
             Values.parameters(
                 "clientName", clientName,
                 "sheriffName", sheriffName,
+                "languages", languages,
                 "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit,
                 "feedName", feedName
@@ -620,7 +627,7 @@ public class PostingRepository {
     }
 
     public List<RecommendedPostingInfo> findRecommendedByNobody(
-        String clientName, String feedName, String sheriffName, int limit
+        String clientName, String feedName, String sheriffName, List<String> languages, int limit
     ) {
         return database.tx().run(
             """
@@ -637,6 +644,7 @@ public class PostingRepository {
             Values.parameters(
                 "clientName", clientName,
                 "sheriffName", sheriffName,
+                "languages", languages,
                 "yesterdayMillis", Instant.now().minus(1, ChronoUnit.DAYS).toEpochMilli(),
                 "limit", limit,
                 "feedName", feedName
@@ -653,6 +661,7 @@ public class PostingRepository {
      * Node avatar (optional)
      * String avatarShape (optional)
      * String heading (optional)
+     * String language (optional)
      * int totalReactions
      * int dayReactions
      * int totalComments
@@ -675,6 +684,7 @@ public class PostingRepository {
             info.setOwnerAvatar(AvatarImageUtil.build(avatar, avatarShape));
         }
         info.setHeading(r.get("heading").asString(null));
+        info.setLanguage(r.get("language").asString(null));
         info.setTotalPositiveReactions(r.get("totalReactions").asInt(0));
         info.setLastDayPositiveReactions(r.get("dayReactions").asInt(0));
         info.setTotalComments(r.get("totalComments").asInt(0));

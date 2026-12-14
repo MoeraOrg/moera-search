@@ -222,9 +222,16 @@ scan before the query runs.
 
 ### Common result filters and fields
 
+All three posting endpoints accept an optional `languages` query parameter with comma-separated ISO 639-1 codes.
+For example, `GET /recommendations/postings?languages=ru,en` includes Russian and English postings and those with
+an unknown language. `RecommendationPostingController` trims and lowercases the codes and ignores empty items.
+An omitted or empty list leaves the selection unrestricted by language.
+
 All posting recommendation queries eventually apply the same result fragment. A candidate is retained only if:
 
 - its source node does not have `badRecommendation = true`;
+- its `advertising` score is present and below 0.95;
+- when filtering by language, `Posting.language` matches a requested code or is absent;
 - when a sheriff is supplied, the source node is not marked by that sheriff;
 - its owner is not owner-marked by that sheriff;
 - the posting itself is not marked by that sheriff.
@@ -233,10 +240,10 @@ No sheriff filtering is applied when `sheriff` is null. The fragment requires a 
 not explicitly check posting visibility, scan status, age, or whether `createdAt` is present.
 
 The limit is applied after candidate ordering and these filters, but before optional avatar matching and result
-projection. Each result contains the source node name, posting ID, owner identity and avatar, and heading. Positive
-reactions, comments, and sharings each have a total and a count for the last 24 hours. Sharings include publications
-outside the source node and references in postings it does not own. The response also includes the stored
-`recommendationBenefit` as `benefit` when available.
+projection. Each result contains the source node name, posting ID, owner identity and avatar, heading, and the
+posting's language when known. Positive reactions, comments, and sharings each have a total and a count for the
+last 24 hours. Sharings include publications outside the source node and references in postings it does not own.
+The response also includes the stored `recommendationBenefit` as `benefit` when available.
 
 ### Identified client: primary personalized candidates
 
@@ -290,9 +297,8 @@ fallback order, skips posting locations already returned by the primary query, a
 
 ### Anonymous client: overall popularity
 
-An anonymous request to `GET /recommendations/postings` does not use personalized candidate generation. It selects
-postings with non-null positive `popularity`, orders by that value descending, applies the common moderation filters,
-and takes up to 200 results for the cache. The requested `feed` has no effect in this path.
+An anonymous request to `GET /recommendations/postings` selects postings with positive `popularity`, orders by that
+value descending, and applies the common filters. The requested `feed` has no effect in this path.
 
 ### Reading and commenting lists
 
@@ -303,15 +309,15 @@ and takes up to 200 results for the cache. The requested `feed` has no effect in
 `coalesce(commentFad, 0)` descending, then by `commentPopularity` descending. This favors very recent comment bursts;
 the longer-lived score breaks ties and ranks entries after their fad value reaches zero.
 
-Both paths apply the common sheriff and bad-recommendation filters and return the same engagement metadata as other
-posting lists.
+Both paths apply the common filters and return the same engagement metadata as other posting lists.
 
 ## Popular-list cache
 
-The anonymous overall list and the reading and commenting lists are cached as serialized JSON in one
-`CachePopularPostings` node per sheriff key. A null sheriff is normalized to the empty string. The three list fields are
-`popular`, `popularReading`, and `popularCommenting`; each cache miss computes up to 200 entries, and a request returns
-a prefix of that cached list.
+Without a language filter, the anonymous overall list and the reading and commenting lists are cached as serialized
+JSON in one `CachePopularPostings` node per sheriff key. A null sheriff is normalized to the empty string. The three
+list fields are `popular`, `popularReading`, and `popularCommenting`. Each cache miss computes up to 200 entries, and
+a request returns a prefix of that cached list. Requests with a language filter bypass the cache so Neo4j can find
+matching postings beyond the first 200 and apply the requested limit after filtering.
 
 The cache node receives `deadline = now + 1 hour` only when the node is first created. Filling another field, or
 rewriting a field on the same cache node, does not extend the deadline. A scheduled job runs hourly and deletes nodes

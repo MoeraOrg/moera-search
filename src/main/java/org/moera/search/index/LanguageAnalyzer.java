@@ -60,7 +60,8 @@ public class LanguageAnalyzer {
         if (!ObjectUtils.isEmpty(mediaText)) {
             full.append(' ').append(mediaText);
         }
-        return detector.detectLanguageOf(full.toString()).getIsoCode639_1().toString();
+        var language = detector.detectLanguageOf(full.toString());
+        return language == Language.UNKNOWN ? null : language.getIsoCode639_1().toString();
     }
 
     public List<String> getSearchFields(String text) {

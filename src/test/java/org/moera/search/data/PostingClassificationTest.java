@@ -47,11 +47,11 @@ class PostingClassificationTest {
 
     @Test
     void allRecommendationQueriesRequireNonNullProbabilityStrictlyBelowNinetyFivePercent() {
-        repository.findPopular(null, 20);
-        repository.findReadPopular(null, 20);
-        repository.findCommentPopular(null, 20);
-        repository.findRecommended("client", "news", null, 20);
-        repository.findRecommendedByNobody("client", "news", null, 20);
+        repository.findPopular(null, List.of(), 20);
+        repository.findReadPopular(null, List.of(), 20);
+        repository.findCommentPopular(null, List.of(), 20);
+        repository.findRecommended("client", "news", null, List.of(), 20);
+        repository.findRecommendedByNobody("client", "news", null, List.of(), 20);
 
         assertThat(queries).hasSize(5).allSatisfy(query -> {
             assertThat(query.cypher()).contains("p.advertising IS NOT NULL", "p.advertising < 0.95");
