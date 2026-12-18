@@ -5,6 +5,11 @@
 - Keep all project documentation under `doc/`. Do not create documentation files in `docs/` or elsewhere.
 - Format all documents with a maximum line length of 120 characters.
 
+## Commit messages
+
+- Limit the subject line and each line of the commit message body to 72 characters.
+- End the subject line with a period if the message has no body. Omit the period if the message has a body.
+
 ## Dependency injection
 
 - Use `@Inject` on fields for dependency injection. Do not annotate constructors with `@Inject`.

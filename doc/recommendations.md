@@ -338,6 +338,10 @@ The node exclusion endpoint writes client-to-node `DONT_RECOMMEND` without a fee
 use that relationship to suppress every posting whose source is the excluded node. Removing the edge allows such
 postings again.
 
+`GET /recommendations/nodes/excluded/{nodeName}` requires `UPDATE_FEEDS` and returns `{"excluded": true}` if the
+authenticated client has this relationship to the named node. Otherwise it returns `{"excluded": false}` for a known
+node or HTTP 404 (`not-found`) for an unknown node.
+
 ## Active-node recommendations
 
 `GET /recommendations/nodes/active` defaults to 20 results, caps the limit at 200, validates/activates an optional

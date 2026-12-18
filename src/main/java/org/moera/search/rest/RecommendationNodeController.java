@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.List;
 import jakarta.inject.Inject;
 
+import org.moera.lib.node.types.NodeStatusInRecommendations;
 import org.moera.lib.node.types.RecommendedNodeInfo;
 import org.moera.lib.node.types.Result;
 import org.moera.lib.node.types.Scope;
@@ -78,6 +79,22 @@ public class RecommendationNodeController {
         int size = limit;
 
         return database.read(() -> nodeSearchRepository.searchActive(sheriff, size));
+    }
+
+    @GetMapping("/excluded/{nodeName}")
+    public NodeStatusInRecommendations getExclusionStatus(@PathVariable String nodeName) {
+        log.info("GET /recommendations/nodes/excluded/{nodeName} (nodeName = {})", LogUtil.format(nodeName));
+
+        var clientName = requestContext.getClientName(Scope.UPDATE_FEEDS);
+        if (clientName == null) {
+            throw new AuthenticationException();
+        }
+
+        var excluded = database.read(() -> nodeRepository.getRecommendationExclusion(clientName, nodeName))
+            .orElseThrow(() -> new ObjectNotFoundFailure("not-found"));
+        var status = new NodeStatusInRecommendations();
+        status.setExcluded(excluded);
+        return status;
     }
 
     @PostMapping("/excluded/{nodeName}")

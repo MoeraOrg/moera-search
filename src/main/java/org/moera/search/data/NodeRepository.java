@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import jakarta.inject.Inject;
 
@@ -557,6 +558,21 @@ public class NodeRepository {
                 "name", name
             )
         );
+    }
+
+    public Optional<Boolean> getRecommendationExclusion(String name, String peerName) {
+        return database.tx().run(
+            """
+            MATCH (p:MoeraNode {name: $peerName})
+            RETURN EXISTS {
+                MATCH (:MoeraNode {name: $name})-[:DONT_RECOMMEND]->(p)
+            } AS excluded
+            """,
+            Values.parameters(
+                "name", name,
+                "peerName", peerName
+            )
+        ).stream().map(record -> record.get("excluded").asBoolean()).findFirst();
     }
 
     public void addDontRecommend(String name, String peerName) {
