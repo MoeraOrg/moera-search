@@ -5,7 +5,7 @@
 
     <groupId>org.moera</groupId>
     <artifactId>moera-search</artifactId>
-    <version>0.14.0-SNAPSHOT</version>
+    <version>0.14.0</version>
     <name>moera-search</name>
     <description>Moera search engine</description>
     <packaging>jar</packaging>
@@ -38,8 +38,8 @@
         <jsoup.version>1.24.1</jsoup.version>
         <lingua.version>1.2.2</lingua.version>
         <metadata-extractor.version>2.22.0</metadata-extractor.version>
-        <moeralib.compatible.version>0.19.2-SNAPSHOT</moeralib.compatible.version>
-        <moeralib.version>0.19.5-SNAPSHOT</moeralib.version>
+        <moeralib.compatible.version>0.19.2</moeralib.compatible.version>
+        <moeralib.version>0.19.5</moeralib.version>
         <neo4j-java-driver.version>6.5.0</neo4j-java-driver.version>
         <netty.version>4.2.22.Final</netty.version>
         <opensearch-java.version>3.11.0</opensearch-java.version>
