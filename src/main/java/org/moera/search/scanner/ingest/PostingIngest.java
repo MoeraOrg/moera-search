@@ -211,6 +211,7 @@ public class PostingIngest {
             });
             documentId = id;
         } else {
+            database.writeNoResult(() -> postingRepository.setLanguage(nodeName, posting.getId(), lang));
             index.update(documentId, document);
         }
 

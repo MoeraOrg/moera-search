@@ -1,5 +1,6 @@
 package org.moera.search.scanner.ingest;
 
+import java.util.function.Consumer;
 import jakarta.inject.Inject;
 
 import org.moera.lib.node.types.CommentInfo;
@@ -103,7 +104,7 @@ public class AttachmentIngest {
             return;
         }
         var mediaText = database.read(() -> attachmentRepository.getMediaText(nodeName, postingId));
-        updateIndex(documentId, mediaText);
+        updateIndex(documentId, mediaText, lang -> postingRepository.setLanguage(nodeName, postingId, lang));
     }
 
     public void updateText(
@@ -124,17 +125,18 @@ public class AttachmentIngest {
             return;
         }
         var mediaText = database.read(() -> attachmentRepository.getMediaText(nodeName, postingId, commentId));
-        updateIndex(documentId, mediaText);
+        updateIndex(documentId, mediaText, lang -> commentRepository.setLanguage(nodeName, postingId, commentId, lang));
     }
 
-    private void updateIndex(String documentId, String mediaText) {
+    private void updateIndex(String documentId, String mediaText, Consumer<String> saveLanguage) {
         var document = index.get(documentId);
         if (document == null) {
             return;
         }
         document.setMediaText(mediaText);
         document.setMediaTextRu(null);
-        languageAnalyzer.analyze(document);
+        var lang = languageAnalyzer.analyze(document);
+        database.writeNoResult(() -> saveLanguage.accept(lang));
         index.update(documentId, document);
     }
 

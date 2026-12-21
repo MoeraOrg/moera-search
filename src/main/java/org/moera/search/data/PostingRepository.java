@@ -313,6 +313,7 @@ public class PostingRepository {
             """
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(p:Posting {id: $postingId})
             SET p.language = $language
+            REMOVE p:PendingLanguage
             """,
             Values.parameters(
                 "nodeName", nodeName,

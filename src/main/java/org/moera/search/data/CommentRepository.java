@@ -274,6 +274,7 @@ public class CommentRepository {
             MATCH (:MoeraNode {name: $nodeName})<-[:SOURCE]-(:Posting {id: $postingId})
                   <-[:UNDER]-(c:Comment {id: $commentId})
             SET c.language = $language
+            REMOVE c:PendingLanguage
             """,
             Values.parameters(
                 "nodeName", nodeName,

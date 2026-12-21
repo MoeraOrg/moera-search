@@ -94,7 +94,7 @@ public class UpgradeRepository {
             MATCH (e:PendingLanguage)
             WITH e LIMIT $limit
             REMOVE e:PendingLanguage
-            RETURN elementId(e) AS elementId, CASE WHEN e.language IS NULL THEN e.body END AS body,
+            RETURN elementId(e) AS elementId, e.body AS body,
                    [(e)<-[:ATTACHED]-(a:Attachment) | a{.title, .textContent}] AS media
             """,
             Values.parameters("limit", limit)

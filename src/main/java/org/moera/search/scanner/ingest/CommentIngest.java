@@ -200,6 +200,9 @@ public class CommentIngest {
             });
             documentId = id;
         } else {
+            database.writeNoResult(() ->
+                commentRepository.setLanguage(nodeName, comment.getPostingId(), comment.getId(), lang)
+            );
             index.update(documentId, document);
         }
 

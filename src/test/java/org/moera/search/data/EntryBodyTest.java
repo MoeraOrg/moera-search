@@ -250,7 +250,7 @@ class EntryBodyTest {
                            -[:ATTACHED]->(:Posting:Entry {id: 'invalid', body: 'invalid JSON'}),
                        (:Posting:Entry {id: 'missing', bodyPreview: $posting}),
                        (:Comment:Entry {id: 'known', body: $comment, language: 'en'}),
-                       (:Posting:Entry {id: 'updated', body: $posting}),
+                       (:Posting:Entry {id: 'updated', body: $posting})-[:SOURCE]->(:MoeraNode {name: 'source_0'}),
                        (:Comment:Entry {id: 'removed', body: $comment})
                 """,
                 Values.parameters(
@@ -266,17 +266,12 @@ class EntryBodyTest {
                 Values.parameters("count", Workload.UPGRADER_LANGUAGE_BATCH_SIZE)
             ).consume();
             tx.run(migration).consume();
-            tx.run("MATCH (p:Posting {id: 'updated'}) SET p.language = 'pl'").consume();
+            var postings = new PostingRepository();
+            ReflectionTestUtils.setField(postings, "database", database);
+            postings.setLanguage("source_0", "updated", "pl");
             tx.run("MATCH (c:Comment {id: 'removed'}) REMOVE c.body").consume();
 
-            var upgrades = new UpgradeRepository();
-            ReflectionTestUtils.setField(upgrades, "database", database);
-            var upgrader = new Upgrader();
-            ReflectionTestUtils.setField(upgrader, "database", database);
-            ReflectionTestUtils.setField(upgrader, "requestCounter", new RequestCounter());
-            ReflectionTestUtils.setField(upgrader, "upgradeRepository", upgrades);
-            ReflectionTestUtils.setField(upgrader, "languageAnalyzer", new LanguageAnalyzer());
-            upgrader.run();
+            runUpgrader(database);
 
             assertThat(tx.run("MATCH (e:Entry) WHERE e.language IS NOT NULL RETURN e.id AS id, e.language AS language")
                 .list(row -> row.get("id").asString() + ":" + row.get("language").asString()))
@@ -291,6 +286,60 @@ class EntryBodyTest {
                 .hasNext()).isTrue();
             assertThat(tx.run("MATCH (e:PendingLanguage) RETURN e").list()).isEmpty();
         });
+    }
+
+    @Test
+    void migrationRecalculatesIndexedLanguagesFromCurrentBodiesAndRecognizedText() throws IOException {
+        var migration = new ClassPathResource("db/migration/V39__recalculate_entry_languages.cypher")
+            .getContentAsString(StandardCharsets.UTF_8);
+        withGraph((tx, database) -> {
+            tx.run(
+                """
+                CREATE (p:Posting:Entry {id: 'post', documentId: 'p', language: 'en', body: $body}),
+                       (p)-[:SOURCE]->(:MoeraNode {name: 'source_0'}),
+                       (c:Comment:Entry {id: 'ocr', documentId: 'c', language: 'en', body: '{}'}),
+                       (c)-[:UNDER]->(p),
+                       (:Attachment {textContent: 'На знімку видно старовинні будинки та широку площу перед театром.'})
+                           -[:ATTACHED]->(c),
+                       (:Posting:Entry {id: 'empty', documentId: 'e', language: 'pl', body: '{}'}),
+                       (:Comment:Entry {id: 'unknown', documentId: 'u', body: $body}),
+                       (:Comment:Entry {id: 'edited', documentId: 'a', body: $body, language: 'pl'})-[:UNDER]->(p),
+                       (:Comment:Entry {id: 'missing', documentId: 'm', language: 'pl', bodyPreview: $body}),
+                       (:Posting:Entry {id: 'unindexed', language: 'en', body: $body})
+                """,
+                Values.parameters("body", "{\"text\":\"מחר נלך לטייל ביער כדי לראות את העצים ולשמוע את הציפורים.\"}")
+            ).consume();
+            tx.run(migration).consume();
+            assertThat(tx.run("MATCH (e:PendingLanguage) RETURN e.id AS id")
+                .list(row -> row.get("id").asString()))
+                .containsExactlyInAnyOrder("post", "ocr", "empty", "unknown", "edited");
+            assertThat(tx.run("MATCH (p:Posting {id: 'post'}) RETURN p.language AS language")
+                .single().get("language").asString()).isEqualTo("en");
+
+            var comments = new CommentRepository();
+            ReflectionTestUtils.setField(comments, "database", database);
+            comments.setLanguage("source_0", "post", "edited", "ru");
+
+            runUpgrader(database);
+
+            assertThat(tx.run("MATCH (e:Entry) WHERE e.language IS NOT NULL RETURN e.id AS id, e.language AS language")
+                .list(row -> row.get("id").asString() + ":" + row.get("language").asString()))
+                .containsExactlyInAnyOrder(
+                    "post:he", "ocr:uk", "unknown:he", "edited:ru", "missing:pl", "unindexed:en"
+                );
+            assertThat(tx.run("MATCH (e:PendingLanguage) RETURN e").list()).isEmpty();
+        });
+    }
+
+    private void runUpgrader(Database database) {
+        var upgrades = new UpgradeRepository();
+        ReflectionTestUtils.setField(upgrades, "database", database);
+        var upgrader = new Upgrader();
+        ReflectionTestUtils.setField(upgrader, "database", database);
+        ReflectionTestUtils.setField(upgrader, "requestCounter", new RequestCounter());
+        ReflectionTestUtils.setField(upgrader, "upgradeRepository", upgrades);
+        ReflectionTestUtils.setField(upgrader, "languageAnalyzer", new LanguageAnalyzer());
+        upgrader.run();
     }
 
     private void assertCommentBody(EntryRepository entries, boolean signedIn, String expected) {
